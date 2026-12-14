@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voidside: dim your other monitors while you play</title>
+<meta name="description" content="Free, open source app that fades your side monitors while a game runs fullscreen. Linux and Windows.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:title" content="Voidside">
+<meta property="og:description" content="Play on one screen. The rest fade into the void.">
+<meta property="og:image" content="https://voidside.haloman.meme/og.png">
+<meta property="og:url" content="https://voidside.haloman.meme/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { --bg:#0b0910; --card:#151121; --line:#2c2545; --text:#ece9f6; --soft:#a49cc0; --accent:#b9a2ff; --strong:#8c6ff0; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: radial-gradient(1200px 600px at 50% -100px, #241a48, var(--bg) 70%) no-repeat, var(--bg);
+         color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  nav { display: flex; align-items: center; gap: 20px; padding: 18px 0; }
+  nav img { width: 32px; height: 32px; }
+  nav b { margin-right: auto; letter-spacing: .04em; }
+  nav a { text-decoration: none; color: var(--soft); }
+  header { text-align: center; padding: 40px 0 8px; }
+  h1 { font-size: clamp(34px, 6vw, 62px); line-height: 1.1; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  header p { color: var(--soft); font-size: 20px; max-width: 620px; margin: 18px auto 0; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 28px 0 10px; }
+  .button { display: inline-block; padding: 13px 22px; border-radius: 12px; border: 1px solid var(--line);
+            background: var(--card); color: var(--text); text-decoration: none; font-weight: 600; }
+  .button.main { background: var(--strong); border-color: var(--strong); color: #fff; }
+  .button:hover, .button:focus-visible { border-color: var(--accent); }
+  small { color: var(--soft); }
+  .hero { display: block; width: 100%; height: auto; margin: 36px 0; }
+  section { padding: 44px 0 8px; }
+  h2 { font-size: 30px; margin-bottom: 20px; text-align: center; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h3 { font-size: 18px; margin-bottom: 4px; }
+  .card p { color: var(--soft); }
+  .shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 14px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+  code { background: #221b38; padding: 2px 6px; border-radius: 6px; font-size: .9em; overflow-wrap: anywhere; }
+  footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 24px 0 40px; color: var(--soft); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <img src="icon.svg" alt=""><b>VOIDSIDE</b>
+    <a href="#download">Download</a>
+    <a href="https://github.com/Haloman363/monitor-dimmer">GitHub</a>
+  </nav>
+
+  <header>
+    <h1>Play on one screen.<br><span>The rest fade out.</span></h1>
+    <p>Voidside dims your other monitors while a game runs fullscreen. Look over, and they come back.</p>
+    <div class="buttons">
+      <a class="button main" href="#download">Download free</a>
+      <a class="button" href="https://github.com/Haloman363/monitor-dimmer">View source</a>
+    </div>
+    <small>Open source, MIT licensed. Linux and Windows.</small>
+  </header>
+
+  <img class="hero" src="images/hero.svg" width="1200" height="520" alt="A game on one monitor while the second monitor dims, then clears when the pointer visits it">
+
+  <section>
+    <h2>Built to stay out of your way</h2>
+    <div class="grid">
+      <div class="card"><h3>No setup</h3><p>Start it once. Any fullscreen or borderless app dims the other screens.</p></div>
+      <div class="card"><h3>Hover to peek</h3><p>Move the pointer across and only that screen clears. It dims again when you leave.</p></div>
+      <div class="card"><h3>Alt-tab friendly</h3><p>Leave the game and everything returns.</p></div>
+      <div class="card"><h3>Never in the way</h3><p>Smooth, click-through overlays. No injection into games and no input hooks.</p></div>
+      <div class="card"><h3>Real backlight too</h3><p>Optional DDC/CI mode per monitor, restored even after a crash.</p></div>
+      <div class="card"><h3>Yours to tune</h3><p>Level per monitor, fade timing, a never-dim list and a pause shortcut.</p></div>
+    </div>
+  </section>
+
+  <section class="shots">
+    <h2>A settings window you will rarely need</h2>
+    <div class="grid">
+      <img src="images/monitors.png" width="640" height="560" loading="lazy" alt="Monitor settings: layout, dim level and method">
+      <img src="images/timing.png" width="640" height="560" loading="lazy" alt="Timing settings: fades and delays">
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>Download</h2>
+    <div class="grid">
+      <div class="card"><h3>Linux AppImage</h3><p>Bazzite and most distributions. Mark it executable, then run it.</p>
+        <div class="buttons"><a class="button main" href="https://github.com/Haloman363/monitor-dimmer/releases/latest/download/Voidside-x86_64.AppImage">AppImage</a></div></div>
+      <div class="card"><h3>Fedora RPM</h3><p><code>sudo dnf install ./voidside-x86_64.rpm</code></p>
+        <div class="buttons"><a class="button main" href="https://github.com/Haloman363/monitor-dimmer/releases/latest/download/voidside-x86_64.rpm">RPM</a></div></div>
+      <div class="card"><h3>Windows 10 and 11</h3><p>A single portable program. Newest platform, least tested.</p>
+        <div class="buttons"><a class="button main" href="https://github.com/Haloman363/monitor-dimmer/releases/latest/download/voidside.exe">voidside.exe</a></div></div>
+    </div>
+    <p style="text-align:center;margin-top:14px"><small><a href="https://github.com/Haloman363/monitor-dimmer/releases/latest">All files and checksums</a></small></p>
+  </section>
+
+  <section>
+    <h2>Where it runs</h2>
+    <table>
+      <tr><th>Desktop</th><th>Notes</th></tr>
+      <tr><td>KDE Plasma (Wayland)</td><td>Ready to go</td></tr>
+      <tr><td>GNOME (Wayland)</td><td>Bundled extension. Log out and in once, then enable it.</td></tr>
+      <tr><td>Hyprland</td><td>Ready to go</td></tr>
+      <tr><td>Sway</td><td>Hover to peek needs Sway 1.11 or newer</td></tr>
+      <tr><td>X11</td><td>Needs a compositing manager</td></tr>
+      <tr><td>Windows 10/11</td><td>Early. Tell us what breaks.</td></tr>
+    </table>
+    <p style="margin-top:16px"><small>This is the first release. It passes automated tests on virtual displays, but it has not yet been tried with real games, VRR or HDR. Please <a href="https://github.com/Haloman363/monitor-dimmer/issues">report problems</a>.</small></p>
+  </section>
+
+  <footer>MIT licensed. Interface built with <a href="https://slint.dev">Slint</a>.</footer>
+</div>
+</body>
+</html>

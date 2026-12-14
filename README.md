@@ -11,6 +11,8 @@
 
 <p align="center">
   <b>Automatic dimming for your other monitors while you play.</b><br>
+  <a href="https://voidside.haloman.meme"><b>Website</b></a> ·
+  <a href="https://github.com/Haloman363/monitor-dimmer/releases/latest"><b>Download</b></a><br>
   <a href="#-features">Features</a> ·
   <a href="#-install">Install</a> ·
   <a href="#-use">Use</a> ·
@@ -45,12 +47,12 @@
 
 ## 📦 Install
 
-No packaged release is published yet. [Build it](#-build-and-test), then:
+Get the [latest release](https://github.com/Haloman363/monitor-dimmer/releases/latest), or [build it yourself](#-build-and-test).
 
 | System | File | How |
 |---|---|---|
 | Bazzite, Kinoite, most distros | `Voidside-x86_64.AppImage` | `chmod +x`, then run |
-| Fedora family | `voidside-*.rpm` | `sudo dnf install ./voidside-*.rpm` |
+| Fedora family | `voidside-x86_64.rpm` | `sudo dnf install ./voidside-x86_64.rpm` |
 | Windows 10/11 | `voidside.exe` | run it |
 
 Start it once: the settings window opens and a tray icon appears.
