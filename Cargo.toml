@@ -1,0 +1,70 @@
+[package]
+name = "voidside"
+version = "0.1.0"
+edition = "2024"
+description = "Dims your other monitors while you play fullscreen"
+license = "MIT"
+publish = false
+
+[dependencies]
+auto-launch = "0.6"
+ctrlc = { version = "3", features = ["termination"] }
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+slint = "1.19"
+toml = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts"] }
+# Only here to load fontconfig at run time, so building needs no -devel package.
+fontique = { version = "0.12", features = ["fontconfig-dlopen"] }
+futures-lite = "2"
+serde_json = "1"
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+x11rb = { version = "0.14", features = ["randr", "shape", "xinput"] }
+zbus = "5"
+global-hotkey = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+global-hotkey = "0.11"
+windows-sys = { version = "0.61", features = [
+    "Win32_Devices_Display",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
+[package.metadata.generate-rpm]
+license = "MIT"
+summary = "Dims your other monitors while you play fullscreen"
+assets = [
+    { source = "target/release/voidside", dest = "/usr/bin/voidside", mode = "755" },
+    { source = "packaging/dev.voidside.App.desktop", dest = "/usr/share/applications/dev.voidside.App.desktop", mode = "644" },
+    { source = "assets/icon.svg", dest = "/usr/share/icons/hicolor/scalable/apps/dev.voidside.App.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/voidside/LICENSE", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/voidside/README.md", mode = "644", doc = true },
+]
+# The interface libraries are loaded at run time, so rpm cannot find them by itself.
+requires = { fontconfig = "*", libwayland-client = "*", libxkbcommon = "*" }

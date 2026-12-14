@@ -1,0 +1,6 @@
+{
+  "uuid": "voidside-test@voidside.dev",
+  "name": "Voidside test helper",
+  "description": "Test containers only: opens Eval and Screenshot to the test script.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

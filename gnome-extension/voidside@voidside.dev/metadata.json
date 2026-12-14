@@ -1,0 +1,6 @@
+{
+  "uuid": "voidside@voidside.dev",
+  "name": "Voidside",
+  "description": "Reports the focused window and pointer to the Voidside app and draws its dimming overlays.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

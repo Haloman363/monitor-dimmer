@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Voidside
+Comment=Dim your other monitors while you play
+Exec=voidside
+Icon=dev.voidside.App
+Categories=Utility;
+Keywords=monitor;dim;brightness;gaming;
+StartupNotify=false

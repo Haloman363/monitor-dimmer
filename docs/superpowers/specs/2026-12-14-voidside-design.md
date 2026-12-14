@@ -1,6 +1,6 @@
 # Voidside: design
 
-Date: 2026-12-14. Status: awaiting review.
+Date: 2026-12-14. Status: approved and built. See the README for what is verified.
 
 ## Purpose
 
@@ -36,15 +36,15 @@ One crate, one binary.
 
 | Module | Job | Depends on |
 |---|---|---|
-| `core` | Pure state machine. Takes events and the current time; returns a target level and fade duration per monitor, plus the next wake-up time. | nothing |
+| `dimmer` | Pure state machine. Takes events and the current time; returns a target level and fade duration per monitor, plus the next wake-up time. | `config` |
 | `config` | Load and save TOML. | `serde`, `toml`, `directories` |
 | `platform` | One backend per desktop: report events, apply dim levels. | OS libraries |
 | `ui` | Tray icon and settings window. | `slint` 1.19 |
 
-The seam between `core` and `platform`:
+The seam between `dimmer` and `platform`:
 
-- Backend to core: `Focus { app_id, monitor, fullscreen }`, `Pointer { monitor }`, `Monitors(list)`.
-- Core to backend: `set_dim(monitor, level, duration)`. The backend animates the fade.
+- Backend to dimmer: `Focus { app_id, monitor, fullscreen }`, `Pointer { monitor }`, `Monitors(list)`.
+- Dimmer to backend: `set_dim(monitor, level, duration)`. The backend animates the fade.
 
 App identity is the window class or app ID on Linux and the executable name on Windows.
 
@@ -55,13 +55,12 @@ App identity is the window class or app ID on Linux and the executable name on W
 | KDE Wayland | KWin script reporting over D-Bus (`zbus`); the app loads it at start and unloads it at quit | same script (`cursorPos`) | `wlr-layer-shell`, empty input region |
 | Windows 10/11 | `SetWinEventHook` plus window rect against monitor rect, with a slow poll as backstop | poll `GetCursorPos` while dimmed | layered, click-through, topmost window |
 | Hyprland | IPC event socket | poll `cursorpos` | `wlr-layer-shell` |
-| Sway | IPC events | **unsolved**, needs a prototype | `wlr-layer-shell` |
+| Sway | IPC events | image-copy-capture cursor sessions (Sway 1.11+) | `wlr-layer-shell` |
 | X11 | `_NET_ACTIVE_WINDOW`, `_NET_WM_STATE_FULLSCREEN` | XInput2 or `QueryPointer` | override-redirect window, empty input shape |
 | GNOME Wayland | shell extension | shell extension | shell extension |
 
 The GNOME extension is JavaScript. It only reports events and draws overlays; all decisions stay in Rust.
 
-The Hyprland, Sway and X11 rows come from protocol knowledge and are not yet verified.
 
 ## Dimming methods
 
@@ -102,7 +101,7 @@ Voidside never injects into games, reads their memory, or installs input hooks.
 
 ## Testing
 
-- `core`: unit tests with scripted events and a fake clock. This covers every row of the behavior table.
+- `dimmer`: unit tests with scripted events and a fake clock. This covers every row of the behavior table.
 - `config`: round trip and broken-file cases.
 - Backends: manual checklist per desktop.
 - CI: build and test on Linux and `windows-latest`.
@@ -131,7 +130,8 @@ Scheduled or time-of-day dimming, color temperature, brightness control unrelate
 
 ## Open risks
 
+- KWin reports its own surfaces, such as the lock screen, as covering a monitor. Borderless detection must skip `kwin_wayland` (found in M0).
 - Fullscreen state may be unreliable for some games on KWin (M0).
 - An overlay may affect VRR or HDR behavior (M0 on Linux, M2 on Windows).
-- Sway has no known way to query the pointer (M3).
-- The project's own licence is not chosen. Decide before publishing.
+- Sway older than 1.11 has no hover-to-clear.
+- Licence: MIT.

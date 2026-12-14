@@ -1,0 +1,372 @@
+import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, Palette, ScrollView, Slider, Switch, TabWidget } from "std-widgets.slint";
+
+export struct MonitorRow {
+    name: string,
+    level: float,
+    excluded: bool,
+    backlight: bool,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+export component Tray inherits SystemTrayIcon {
+    in property <bool> paused;
+    in property <string> last-app;
+    callback toggle-pause();
+    callback never-dim();
+    callback settings();
+    callback quit();
+
+    icon: paused ? @image-url("../assets/tray-paused.svg") : @image-url("../assets/icon.svg");
+    title: "Voidside";
+    tooltip: paused ? "Voidside (paused)" : "Voidside";
+    clicked => { root.settings(); }
+
+    Menu {
+        MenuItem {
+            title: root.paused ? "Resume dimming" : "Pause dimming";
+            activated => { root.toggle-pause(); }
+        }
+        if root.last-app != "": MenuItem {
+            title: "Never dim for " + root.last-app;
+            activated => { root.never-dim(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Settings…";
+            activated => { root.settings(); }
+        }
+        MenuItem {
+            title: "Quit";
+            activated => { root.quit(); }
+        }
+    }
+}
+
+component Heading inherits Text {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+component Hint inherits Text {
+    color: Palette.foreground.transparentize(35%);
+    wrap: word-wrap;
+}
+
+// A titled rounded panel.
+component Card inherits Rectangle {
+    background: Palette.alternate-background;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Palette.border;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        @children
+    }
+}
+
+component Setting inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> suffix;
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    callback released();
+    spacing: 12px;
+    Text {
+        text: root.label;
+        width: 170px;
+        vertical-alignment: center;
+    }
+    Slider {
+        accessible-label: root.label;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        released => { root.released(); }
+    }
+    Text {
+        text: round(root.value) + root.suffix;
+        width: 70px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+export component SettingsWindow inherits Window {
+    title: "Voidside";
+    icon: @image-url("../assets/icon.svg");
+    preferred-width: 640px;
+    preferred-height: 560px;
+    min-width: 520px;
+    min-height: 420px;
+
+    in property <bool> paused;
+    in property <string> problem;
+    in property <string> last-app;
+    in property <string> bound-hotkey;
+    in property <[MonitorRow]> monitors;
+    in property <[string]> never-dim;
+    // Bounds of all monitors, for the layout picture.
+    in property <float> desk-x;
+    in property <float> desk-y;
+    in property <float> desk-w: 1;
+    in property <float> desk-h: 1;
+
+    in-out property <float> level: 70;
+    in-out property <float> fade-in: 400;
+    in-out property <float> fade-out: 150;
+    in-out property <float> hover-dwell: 150;
+    in-out property <float> redim-delay: 2000;
+    in-out property <float> release-delay: 300;
+    in-out property <string> hotkey;
+    in-out property <bool> autostart;
+
+    callback changed();
+    callback monitor-edited(int, float, bool, bool);
+    callback add-app(string);
+    callback remove-app(int);
+    callback toggle-pause();
+    callback preview();
+    callback autostart-toggled(bool);
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            Image {
+                source: @image-url("../assets/icon.svg");
+                width: 32px;
+                height: 32px;
+            }
+            VerticalLayout {
+                alignment: center;
+                Text { text: "Voidside"; font-size: 18px; font-weight: 700; }
+                Hint { text: root.paused ? "Paused" : "Watching for fullscreen apps"; }
+            }
+            Rectangle { }
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    text: "Dimming";
+                    checked: !root.paused;
+                    toggled => { root.toggle-pause(); }
+                }
+            }
+        }
+
+        if root.problem != "": Rectangle {
+            background: #7a2e2e;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 10px;
+                Text { text: root.problem; color: white; wrap: word-wrap; }
+            }
+        }
+
+        TabWidget {
+            Tab {
+                title: "Monitors";
+                ScrollView {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 10px;
+                        alignment: start;
+
+                        picture := Rectangle {
+                            height: 120px;
+                            property <float> scale: min((self.width / 1px) / root.desk-w, (self.height / 1px) / root.desk-h);
+                            property <length> left: (self.width - root.desk-w * self.scale * 1px) / 2;
+                            for m in root.monitors: Rectangle {
+                                x: picture.left + (m.x - root.desk-x) * picture.scale * 1px;
+                                y: (m.y - root.desk-y) * picture.scale * 1px;
+                                width: m.w * picture.scale * 1px - 4px;
+                                height: m.h * picture.scale * 1px - 4px;
+                                border-radius: 6px;
+                                border-width: 2px;
+                                border-color: m.excluded ? Palette.border : Palette.accent-background;
+                                background: Palette.alternate-background;
+                                Rectangle {
+                                    background: black.with-alpha(m.excluded ? 0.0 : m.level / 100);
+                                    border-radius: parent.border-radius;
+                                }
+                                Text { text: m.name; color: white; }
+                            }
+                        }
+
+                        for m[i] in root.monitors: Card {
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Heading { text: m.name; vertical-alignment: center; }
+                                Rectangle { }
+                                CheckBox {
+                                    text: "Never dim";
+                                    checked: m.excluded;
+                                    toggled => { root.monitor-edited(i, m.level, self.checked, m.backlight); }
+                                }
+                                ComboBox {
+                                    accessible-label: "Dimming method for " + m.name;
+                                    width: 190px;
+                                    model: ["Overlay", "Backlight (DDC/CI)"];
+                                    current-index: m.backlight ? 1 : 0;
+                                    selected => { root.monitor-edited(i, m.level, m.excluded, self.current-index == 1); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Text { text: "Dim level"; width: 170px; vertical-alignment: center; }
+                                slider := Slider {
+                                    accessible-label: "Dim level for " + m.name;
+                                    minimum: 0;
+                                    maximum: 100;
+                                    enabled: !m.excluded;
+                                    value: m.level;
+                                    released => { root.monitor-edited(i, self.value, m.excluded, m.backlight); }
+                                }
+                                Text {
+                                    text: round(slider.value) + "%";
+                                    width: 70px;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        Button {
+                            text: "Preview dimming for 3 seconds";
+                            clicked => { root.preview(); }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Timing";
+                ScrollView {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 10px;
+                        alignment: start;
+                        Card {
+                            Heading { text: "Level"; }
+                            Setting {
+                                label: "Default dim level"; suffix: "%"; minimum: 0; maximum: 100;
+                                value <=> root.level; released => { root.changed(); }
+                            }
+                        }
+                        Card {
+                            Heading { text: "Fades"; }
+                            Setting {
+                                label: "Fade to dark"; suffix: " ms"; minimum: 0; maximum: 2000;
+                                value <=> root.fade-in; released => { root.changed(); }
+                            }
+                            Setting {
+                                label: "Fade back"; suffix: " ms"; minimum: 0; maximum: 2000;
+                                value <=> root.fade-out; released => { root.changed(); }
+                            }
+                        }
+                        Card {
+                            Heading { text: "Delays"; }
+                            Setting {
+                                label: "Hover before clearing"; suffix: " ms"; minimum: 0; maximum: 2000;
+                                value <=> root.hover-dwell; released => { root.changed(); }
+                            }
+                            Setting {
+                                label: "Dim again after leaving"; suffix: " ms"; minimum: 0; maximum: 10000;
+                                value <=> root.redim-delay; released => { root.changed(); }
+                            }
+                            Setting {
+                                label: "Wait after alt-tab"; suffix: " ms"; minimum: 0; maximum: 2000;
+                                value <=> root.release-delay; released => { root.changed(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Apps";
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 10px;
+                    Hint { text: "Fullscreen windows of these apps never dim your other monitors."; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        entry := LineEdit {
+                            placeholder-text: "App name, for example firefox";
+                            accepted(text) => { root.add-app(text); self.text = ""; }
+                        }
+                        Button {
+                            text: "Add";
+                            clicked => { root.add-app(entry.text); entry.text = ""; }
+                        }
+                    }
+                    if root.last-app != "": Button {
+                        text: "Add last fullscreen app: " + root.last-app;
+                        clicked => { root.add-app(root.last-app); }
+                    }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            for app[i] in root.never-dim: Card {
+                                HorizontalLayout {
+                                    Text { text: app; vertical-alignment: center; }
+                                    Rectangle { }
+                                    Button {
+                                        text: "Remove";
+                                        clicked => { root.remove-app(i); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "General";
+                ScrollView {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 10px;
+                        alignment: start;
+                        Card {
+                            Heading { text: "Startup"; }
+                            CheckBox {
+                                text: "Start Voidside when I log in";
+                                checked <=> root.autostart;
+                                toggled => { root.autostart-toggled(self.checked); }
+                            }
+                        }
+                        Card {
+                            Heading { text: "Pause shortcut"; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                LineEdit {
+                                    text <=> root.hotkey;
+                                    accepted => { root.changed(); }
+                                }
+                                Button { text: "Save"; clicked => { root.changed(); } }
+                            }
+                            Hint {
+                                text: (root.bound-hotkey != "" ? "Active: " + root.bound-hotkey + ". " : "")
+                                    + "Takes effect after a restart. You can also bind your own key to: voidside --toggle";
+                            }
+                        }
+                        Card {
+                            Heading { text: "About"; }
+                            Hint { text: "Voidside dims your other monitors while you play."; }
+                            AboutSlint { }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
