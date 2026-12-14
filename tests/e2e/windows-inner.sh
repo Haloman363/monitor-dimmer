@@ -35,7 +35,7 @@ SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock)
 sleep 1
 
 kit() { wine /target/$target/debug/examples/windows_testkit.exe "$@" 2>/dev/null | tr -d '\r'; }
-app=/target/$target/release/voidside.exe
+app=${APP:-/target/$target/release/voidside.exe}
 shot() { grim "$out/$1.png"; }
 check() { # <label> <expected overlay count>
     local state
