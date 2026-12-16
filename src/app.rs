@@ -27,6 +27,7 @@ pub enum Msg {
     /// Settings changed in the UI.
     Apply(Box<Settings>),
     Preview,
+    Identify(String),
     NeverDimLast,
     /// Something the user must know, such as detection failing to start.
     Problem(String),
@@ -89,7 +90,7 @@ impl Engine {
         let mut shown = self.status.clone();
         publish(Some(&shown));
         loop {
-            let msg = match self.dimmer.next_wake() {
+            let msg = match self.dimmer.next_wake(start.elapsed()) {
                 Some(at) => match inbox.recv_timeout(at.saturating_sub(start.elapsed())) {
                     Ok(msg) => Some(msg),
                     Err(RecvTimeoutError::Timeout) => None,
@@ -164,6 +165,7 @@ impl Engine {
             }
             Msg::Request(_) => return,
             Msg::Preview => Event::Preview(PREVIEW),
+            Msg::Identify(monitor) => Event::Identify(monitor),
             Msg::NeverDimLast => {
                 let Some(app) = self.status.last_app.clone() else {
                     return;
@@ -222,11 +224,13 @@ impl Engine {
         if self.log && !change.fade.is_zero() {
             eprintln!("dim monitor={} level={}", change.monitor, change.level);
         }
+        // Identify always blinks an overlay: a backlight is too slow to blink.
         let method = self
             .dimmer
             .settings
             .monitors
             .get(&change.monitor)
+            .filter(|_| !self.dimmer.identifying(&change.monitor))
             .map(|m| m.method)
             .unwrap_or_default();
         match (method, &self.backlight, &self.backend) {

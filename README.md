@@ -33,6 +33,7 @@
 | 🌫️ **Smooth fades** | Click-through overlays. Your clicks are never blocked. |
 | 💡 **Real backlight** | Optional DDC/CI mode per monitor, restored even after a crash. |
 | 🎚️ **Yours to tune** | Level per monitor, fade and delay timing, a never-dim list, a pause hotkey. |
+| 🔦 **Which screen?** | Click a monitor in Settings and the real screen blinks. |
 | 🪶 **Quiet** | A tray icon. The settings window is freed when you close it. |
 
 ## 🖼️ Screenshots
@@ -51,7 +52,7 @@ Get the [latest release](https://github.com/Haloman363/monitor-dimmer/releases/l
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Kinoite, most distros | `Voidside-x86_64.AppImage` | `chmod +x`, then run |
+| Bazzite, Kinoite, most distros | `Voidside-x86_64.AppImage` | `chmod +x`, then run. Gear Lever can update it |
 | Fedora family | `voidside-x86_64.rpm` | `sudo dnf install ./voidside-x86_64.rpm` |
 | Windows 10/11 | `voidside.exe` | run it |
 

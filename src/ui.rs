@@ -150,6 +150,7 @@ fn create(status: &Status) -> Result<SettingsWindow, slint::PlatformError> {
     });
     window.on_toggle_pause(|| send(Msg::Request(Request::TogglePause)));
     window.on_preview(|| send(Msg::Preview));
+    window.on_identify(|name| send(Msg::Identify(name.into())));
 
     let weak = window.as_weak();
     window.on_autostart_toggled(move |on| {

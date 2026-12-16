@@ -8,4 +8,7 @@ cp /target/release/voidside "$dir/usr/bin/"
 cp packaging/dev.voidside.App.desktop "$dir/"
 cp assets/icon.svg "$dir/dev.voidside.App.svg"
 ln -s usr/bin/voidside "$dir/AppRun"
-appimagetool "$dir" dist/Voidside-x86_64.AppImage
+# Update information lets Gear Lever and AppImageUpdate find new releases.
+appimagetool -u "gh-releases-zsync|Haloman363|monitor-dimmer|latest|Voidside-x86_64.AppImage.zsync" \
+    "$dir" dist/Voidside-x86_64.AppImage
+mv Voidside-x86_64.AppImage.zsync dist/

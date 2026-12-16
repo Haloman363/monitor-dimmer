@@ -18,7 +18,12 @@ pub enum Event {
     Pause(bool),
     /// Dim every non-excluded monitor for a moment, so the user can see the level.
     Preview(Duration),
+    /// Blink one monitor, so the user can tell which screen it is.
+    Identify(String),
 }
+
+const BLINK: Duration = Duration::from_millis(350);
+const BLINKS: u32 = 3;
 
 #[derive(Debug, PartialEq)]
 pub struct SetDim {
@@ -39,6 +44,7 @@ pub struct Dimmer {
     cleared: BTreeMap<String, Option<Duration>>,
     paused: bool,
     preview_until: Option<Duration>,
+    identify: Option<(String, Duration)>,
     applied: BTreeMap<String, f32>,
 }
 
@@ -91,6 +97,9 @@ impl Dimmer {
             }
             Event::Pause(paused) => self.paused = paused,
             Event::Preview(length) => self.preview_until = Some(now + length),
+            Event::Identify(monitor) => {
+                self.identify = Some((monitor, now + BLINK * 2 * BLINKS));
+            }
         }
     }
 
@@ -98,6 +107,9 @@ impl Dimmer {
     pub fn update(&mut self, now: Duration) -> Vec<SetDim> {
         if self.preview_until.is_some_and(|t| t <= now) {
             self.preview_until = None;
+        }
+        if self.identify.as_ref().is_some_and(|(_, t)| *t <= now) {
+            self.identify = None;
         }
         if self.release_at.is_some_and(|t| t <= now) {
             self.game = None;
@@ -114,10 +126,17 @@ impl Dimmer {
 
         let mut changes = Vec::new();
         for monitor in &self.monitors {
-            let level = self.level(monitor);
+            let blink = self.blink(monitor, now);
+            let level = match blink {
+                Some(true) => 0.9,
+                Some(false) => 0.0,
+                None => self.level(monitor),
+            };
             let old = self.applied.get(monitor).copied().unwrap_or(0.0);
             if level != old {
-                let fade = if level > old {
+                let fade = if blink.is_some() {
+                    60
+                } else if level > old {
                     self.settings.fade_in_ms
                 } else {
                     self.settings.fade_out_ms
@@ -139,14 +158,30 @@ impl Dimmer {
     }
 
     /// When `update` must run again even if no event arrives.
-    pub fn next_wake(&self) -> Option<Duration> {
+    pub fn next_wake(&self, now: Duration) -> Option<Duration> {
         let redim = self.cleared.values().flatten().copied();
         let dwell = self.dwell().map(|(_, at)| at);
         redim
             .chain(dwell)
             .chain(self.release_at)
             .chain(self.preview_until)
+            .chain(self.identify.as_ref().map(|(_, until)| {
+                // The next on/off edge, counted back from the end.
+                let left = until.saturating_sub(now).as_millis().saturating_sub(1);
+                *until - BLINK * (left / BLINK.as_millis()) as u32
+            }))
             .min()
+    }
+
+    pub fn identifying(&self, monitor: &str) -> bool {
+        self.identify.as_ref().is_some_and(|(m, _)| m == monitor)
+    }
+
+    /// Whether an identify blink has this monitor on or off right now.
+    fn blink(&self, monitor: &str, now: Duration) -> Option<bool> {
+        let (_, until) = self.identify.as_ref().filter(|(m, _)| m == monitor)?;
+        let left = until.saturating_sub(now).as_millis().saturating_sub(1);
+        Some((left / BLINK.as_millis()) % 2 == 1)
     }
 
     /// The monitor waiting to be cleared by a resting pointer, and when.
@@ -239,12 +274,12 @@ mod tests {
     fn hover_clears_only_that_monitor_then_redims() {
         let mut d = gaming();
         assert_eq!(step(&mut d, pointer("B"), 1000), []);
-        assert_eq!(d.next_wake(), Some(ms(1150)));
+        assert_eq!(d.next_wake(ms(1000)), Some(ms(1150)));
         assert_eq!(d.update(ms(1150)), [set("B", 0.0, 150)]);
         assert_eq!(step(&mut d, pointer("A"), 2000), []);
-        assert_eq!(d.next_wake(), Some(ms(4000)));
+        assert_eq!(d.next_wake(ms(2000)), Some(ms(4000)));
         assert_eq!(d.update(ms(4000)), [set("B", 0.7, 400)]);
-        assert_eq!(d.next_wake(), None);
+        assert_eq!(d.next_wake(ms(4000)), None);
     }
 
     #[test]
@@ -269,7 +304,7 @@ mod tests {
     fn leaving_the_game_clears_after_a_delay() {
         let mut d = gaming();
         assert_eq!(step(&mut d, focus("editor", "B", false), 1000), []);
-        assert_eq!(d.next_wake(), Some(ms(1300)));
+        assert_eq!(d.next_wake(ms(1000)), Some(ms(1300)));
         assert_eq!(d.update(ms(1300)), [set("B", 0.0, 150), set("C", 0.0, 150)]);
     }
 
@@ -312,7 +347,7 @@ mod tests {
             step(&mut d, Event::Preview(ms(3000)), 0),
             [set("A", 0.7, 400)]
         );
-        assert_eq!(d.next_wake(), Some(ms(3000)));
+        assert_eq!(d.next_wake(ms(3000)), Some(ms(3000)));
         assert_eq!(d.update(ms(3000)), [set("A", 0.0, 150)]);
     }
 
@@ -352,5 +387,20 @@ mod tests {
         step(&mut d, Event::Monitors(vec!["A".into(), "C".into()]), 1000);
         let back = Event::Monitors(vec!["A".into(), "B".into(), "C".into()]);
         assert_eq!(step(&mut d, back, 2000), [set("B", 0.7, 400)]);
+    }
+
+    #[test]
+    fn identify_blinks_only_that_monitor_then_restores() {
+        let mut d = gaming();
+        let id = Event::Identify("A".into());
+        assert_eq!(step(&mut d, id, 1000), [set("A", 0.9, 60)]);
+        let mut now = ms(1000);
+        let mut seen = Vec::new();
+        while let Some(at) = d.next_wake(now) {
+            now = at;
+            seen.extend(d.update(now).into_iter().map(|c| c.level));
+        }
+        assert_eq!(seen, [0.0, 0.9, 0.0, 0.9, 0.0]);
+        assert_eq!(now, ms(3100));
     }
 }

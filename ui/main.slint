@@ -131,6 +131,7 @@ export component SettingsWindow inherits Window {
     callback remove-app(int);
     callback toggle-pause();
     callback preview();
+    callback identify(string);
     callback autostart-toggled(bool);
 
     VerticalLayout {
@@ -196,8 +197,16 @@ export component SettingsWindow inherits Window {
                                     border-radius: parent.border-radius;
                                 }
                                 Text { text: m.name; color: white; }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.identify(m.name); }
+                                }
+                                accessible-role: button;
+                                accessible-label: "Identify " + m.name;
+                                accessible-action-default => { root.identify(m.name); }
                             }
                         }
+                        Hint { text: "Click a screen above to make it blink."; horizontal-alignment: center; }
 
                         for m[i] in root.monitors: Card {
                             HorizontalLayout {
