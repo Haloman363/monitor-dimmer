@@ -12,10 +12,10 @@
 <meta property="og:url" content="https://voidside.haloman.meme/">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --bg:#0b0910; --card:#151121; --line:#2c2545; --text:#ece9f6; --soft:#a49cc0; --accent:#b9a2ff; --strong:#8c6ff0; }
+  :root { --bg:#101012; --card:#18181b; --line:#2a2a2f; --text:#ececee; --soft:#a1a1aa; --accent:#e8a33d; --strong:#e8a33d; }
   * { box-sizing: border-box; margin: 0; }
   html { scroll-behavior: smooth; }
-  body { background: radial-gradient(1200px 600px at 50% -100px, #241a48, var(--bg) 70%) no-repeat, var(--bg);
+  body { background: var(--bg);
          color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   a { color: var(--accent); }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
@@ -30,7 +30,7 @@
   .buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 28px 0 10px; }
   .button { display: inline-block; padding: 13px 22px; border-radius: 12px; border: 1px solid var(--line);
             background: var(--card); color: var(--text); text-decoration: none; font-weight: 600; }
-  .button.main { background: var(--strong); border-color: var(--strong); color: #fff; }
+  .button.main { background: var(--strong); border-color: var(--strong); color: #1a1408; }
   .button:hover, .button:focus-visible { border-color: var(--accent); }
   small { color: var(--soft); }
   .hero { display: block; width: 100%; height: auto; margin: 36px 0; }
@@ -43,7 +43,7 @@
   .shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
   table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 14px; overflow: hidden; }
   th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); }
-  code { background: #221b38; padding: 2px 6px; border-radius: 6px; font-size: .9em; overflow-wrap: anywhere; }
+  code { background: #232327; padding: 2px 6px; border-radius: 6px; font-size: .9em; overflow-wrap: anywhere; }
   footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 24px 0 40px; color: var(--soft); text-align: center; }
 </style>
 </head>
@@ -77,14 +77,16 @@
       <div class="card"><h3>Never in the way</h3><p>Smooth, click-through overlays. No injection into games and no input hooks.</p></div>
       <div class="card"><h3>Real backlight too</h3><p>Optional DDC/CI mode per monitor, restored even after a crash.</p></div>
       <div class="card"><h3>Yours to tune</h3><p>Level per monitor, fade timing, a never-dim list and a pause shortcut.</p></div>
+      <div class="card"><h3>Which screen is which</h3><p>Click a monitor in Settings and its number appears on the real screen.</p></div>
+      <div class="card"><h3>Easy updates</h3><p>Update the AppImage from GitHub with Gear Lever or AppImageUpdate.</p></div>
     </div>
   </section>
 
   <section class="shots">
     <h2>A settings window you will rarely need</h2>
     <div class="grid">
-      <img src="images/monitors.png" width="640" height="560" loading="lazy" alt="Monitor settings: layout, dim level and method">
-      <img src="images/timing.png" width="640" height="560" loading="lazy" alt="Timing settings: fades and delays">
+      <img src="images/monitors.png" width="780" height="689" loading="lazy" alt="Monitor settings: layout, dim level and method">
+      <img src="images/timing.png" width="780" height="689" loading="lazy" alt="Timing settings: fades and delays">
     </div>
   </section>
 
@@ -112,7 +114,7 @@
       <tr><td>X11</td><td>Needs a compositing manager</td></tr>
       <tr><td>Windows 10/11</td><td>Early. Tell us what breaks.</td></tr>
     </table>
-    <p style="margin-top:16px"><small>This is the first release. It passes automated tests on virtual displays, but it has not yet been tried with real games, VRR or HDR. Please <a href="https://github.com/Haloman363/monitor-dimmer/issues">report problems</a>.</small></p>
+    <p style="margin-top:16px"><small>Voidside is new. It passes automated tests on virtual displays, but it has not yet been tried with real games, VRR or HDR. Please <a href="https://github.com/Haloman363/monitor-dimmer/issues">report problems</a>.</small></p>
   </section>
 
   <footer>MIT licensed. Interface built with <a href="https://slint.dev">Slint</a>.</footer>

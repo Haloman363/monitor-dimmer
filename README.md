@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8c6ff0?style=for-the-badge" alt="MIT licence"></a>
-  <img src="https://img.shields.io/badge/Rust-2024-ef7fa0?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 2024">
-  <img src="https://img.shields.io/badge/Linux-Wayland%20%26%20X11-4fc6a0?style=for-the-badge&logo=linux&logoColor=white" alt="Linux, Wayland and X11">
-  <img src="https://img.shields.io/badge/Windows-experimental-62c8ff?style=for-the-badge" alt="Windows, experimental">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-e8a33d?style=for-the-badge" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/Rust-2024-3f3f46?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 2024">
+  <img src="https://img.shields.io/badge/Linux-Wayland%20%26%20X11-3f3f46?style=for-the-badge&logo=linux&logoColor=white" alt="Linux, Wayland and X11">
+  <img src="https://img.shields.io/badge/Windows-experimental-3f3f46?style=for-the-badge" alt="Windows, experimental">
 </p>
 
 <p align="center">
@@ -73,6 +73,7 @@ Start it once: the settings window opens and a tray icon appears.
 
 - **Pause shortcut:** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> by default. Your desktop may ask you to confirm it.
 - **Locked pointer:** many games hold the pointer on their screen. Alt-tab first, then move across.
+- **Which screen is which:** click one in **Settings → Monitors** and its number appears on it.
 - **Video players:** fullscreen video dims too. Add the app under **Apps** to stop that.
 
 ## 🖥️ Supported desktops

@@ -46,8 +46,10 @@ export component Tray inherits SystemTrayIcon {
 }
 
 global Theme {
-    out property <color> accent: #8b6cf6;
-    out property <color> accent-soft: #8b6cf62e;
+    // Warm amber, like lamp light. Darker on light themes so it stays readable.
+    out property <color> accent: Palette.color-scheme == ColorScheme.dark ? #e8a33d : #a86200;
+    out property <color> on-accent: Palette.color-scheme == ColorScheme.dark ? #1a1408 : #ffffff;
+    out property <color> accent-soft: accent.with-alpha(0.16);
     out property <color> muted: Palette.foreground.transparentize(38%);
     out property <color> line: Palette.foreground.transparentize(90%);
     out property <color> surface: Palette.foreground.transparentize(96%);
@@ -305,7 +307,7 @@ component Button inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     label := Text {
         text: root.text;
-        color: root.primary ? white : Palette.foreground;
+        color: root.primary ? Theme.on-accent : Palette.foreground;
         font-weight: 600;
     }
     focus := FocusScope {
@@ -423,7 +425,7 @@ export component SettingsWindow inherits Window {
                             height: 8px;
                             y: (parent.height - self.height) / 2;
                             border-radius: 4px;
-                            background: root.paused ? #d9a441 : #4cc38a;
+                            background: root.paused ? Theme.muted : #4cc38a;
                         }
                         Text { text: root.paused ? "Paused" : "Watching"; vertical-alignment: center; }
                         Rectangle { }
@@ -464,7 +466,7 @@ export component SettingsWindow inherits Window {
                             border-radius: 8px;
                             border-width: touch.has-hover ? 3px : 2px;
                             border-color: m.excluded ? Theme.line : Theme.accent;
-                            background: @linear-gradient(160deg, #4a3d78 0%, #1d1930 100%);
+                            background: #3f3f46;
                             accessible-role: button;
                             accessible-label: "Identify " + m.name;
                             accessible-action-default => { root.identify(m.name); }
