@@ -54,12 +54,57 @@ fn xdg_trigger(preferred: &str) -> String {
         .join("+")
 }
 
+/// The portal only accepts our app ID if `dev.voidside.App.desktop` exists. A bare AppImage, or one
+/// renamed by a manager such as Gear Lever, has none, and the desktop then asks to bind the shortcut
+/// again on every start. Write a hidden one unless a real one is installed.
+#[cfg(target_os = "linux")]
+fn ensure_desktop_entry() -> std::io::Result<()> {
+    use std::{env, fs, path::PathBuf};
+
+    const FILE: &str = "applications/dev.voidside.App.desktop";
+    const OURS: &str = "X-Voidside-Generated=true";
+
+    let Some(user) = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+    else {
+        return Ok(());
+    };
+    let system = env::var_os("XDG_DATA_DIRS").unwrap_or("/usr/local/share:/usr/share".into());
+    let path = user.join(FILE);
+    let old = fs::read_to_string(&path).ok();
+    let installed = match &old {
+        Some(text) => !text.contains(OURS),
+        None => env::split_paths(&system).any(|dir| dir.join(FILE).exists()),
+    };
+    if installed {
+        return Ok(());
+    }
+    // An AppImage runs from a temporary mount; name the file itself.
+    let program = match env::var_os("APPIMAGE") {
+        Some(p) => PathBuf::from(p),
+        None => env::current_exe()?,
+    };
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName=Voidside\nExec=\"{}\"\nNoDisplay=true\n{OURS}\n",
+        program.display()
+    );
+    if old.as_deref() != Some(entry.as_str()) {
+        fs::create_dir_all(user.join("applications"))?;
+        fs::write(path, entry)?;
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "linux")]
 async fn portal(preferred: &str, events: &Sender<Msg>) -> ashpd::Result<()> {
     use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut};
     use futures_lite::StreamExt;
 
     // Host apps must say who they are before using this portal. Older portals lack the call.
+    if let Err(e) = ensure_desktop_entry() {
+        eprintln!("voidside: cannot write the desktop entry: {e}");
+    }
     if let Ok(id) = "dev.voidside.App".parse() {
         let _ = ashpd::register_host_app(id).await;
     }
