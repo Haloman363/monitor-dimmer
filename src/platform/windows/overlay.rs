@@ -6,18 +6,25 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-    Graphics::Gdi::{BLACK_BRUSH, GetStockObject},
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+    Graphics::Gdi::{
+        BLACK_BRUSH, BeginPaint, EndPaint, FillRect, GetStockObject, InvalidateRect, PAINTSTRUCT,
+        WHITE_BRUSH,
+    },
     UI::WindowsAndMessaging::{
-        DefWindowProcW, DestroyWindow, HTTRANSPARENT, HWND_TOPMOST, LWA_ALPHA, SW_SHOWNOACTIVATE,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetLayeredWindowAttributes, SetWindowPos,
-        ShowWindow, WM_NCHITTEST, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW,
+        HTTRANSPARENT, HWND_TOPMOST, LWA_ALPHA, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+        WM_NCHITTEST, WM_PAINT, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
         WS_EX_TRANSPARENT,
     },
 };
 
 use super::{create_window, detect::Monitor};
-use crate::{dimmer::SetDim, platform::MonitorInfo};
+use crate::{
+    dimmer::SetDim,
+    platform::{MonitorInfo, digit_rects},
+};
 
 const CLASS: &str = "VoidsideOverlay";
 
@@ -30,7 +37,34 @@ unsafe extern "system" fn procedure(
     if msg == WM_NCHITTEST {
         return HTTRANSPARENT as LRESULT;
     }
+    if msg == WM_PAINT {
+        unsafe { paint(hwnd) };
+        return 0;
+    }
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+/// The class brush has already painted the window black; add the number, if it has one.
+unsafe fn paint(hwnd: HWND) {
+    unsafe {
+        let mut paint: PAINTSTRUCT = std::mem::zeroed();
+        let dc = BeginPaint(hwnd, &mut paint);
+        let number = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as u32;
+        let mut area: RECT = std::mem::zeroed();
+        if number > 0 && GetClientRect(hwnd, &mut area) != 0 {
+            let white = GetStockObject(WHITE_BRUSH);
+            for (x, y, w, h) in digit_rects(number, area.right, area.bottom) {
+                let segment = RECT {
+                    left: x,
+                    top: y,
+                    right: x + w,
+                    bottom: y + h,
+                };
+                FillRect(dc, &segment, white);
+            }
+        }
+        EndPaint(hwnd, &paint);
+    }
 }
 
 struct Surface {
@@ -134,6 +168,11 @@ impl Overlays {
             surface.to = change.level.clamp(0.0, 1.0);
             surface.started = Instant::now();
             surface.fade = change.fade;
+            unsafe {
+                let number = change.label.unwrap_or(0) as isize;
+                SetWindowLongPtrW(surface.window, GWLP_USERDATA, number);
+                InvalidateRect(surface.window, std::ptr::null(), 1);
+            }
         }
     }
 

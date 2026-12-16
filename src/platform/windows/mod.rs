@@ -66,11 +66,7 @@ impl Windows {
 
 impl Backend for Windows {
     fn set_dim(&self, change: &SetDim) {
-        self.send(Command::Dim(SetDim {
-            monitor: change.monitor.clone(),
-            level: change.level,
-            fade: change.fade,
-        }));
+        self.send(Command::Dim(change.clone()));
     }
 
     fn brightness(&self) -> Option<Box<dyn Brightness>> {

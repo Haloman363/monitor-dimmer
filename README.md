@@ -33,7 +33,7 @@
 | 🌫️ **Smooth fades** | Click-through overlays. Your clicks are never blocked. |
 | 💡 **Real backlight** | Optional DDC/CI mode per monitor, restored even after a crash. |
 | 🎚️ **Yours to tune** | Level per monitor, fade and delay timing, a never-dim list, a pause hotkey. |
-| 🔦 **Which screen?** | Click a monitor in Settings and the real screen blinks. |
+| 🔦 **Which screen?** | Click a monitor in Settings and its number appears on the real screen. |
 | 🪶 **Quiet** | A tray icon. The settings window is freed when you close it. |
 
 ## 🖼️ Screenshots

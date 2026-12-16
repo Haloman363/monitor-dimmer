@@ -54,11 +54,11 @@ fn xdg_trigger(preferred: &str) -> String {
         .join("+")
 }
 
-/// The portal only accepts our app ID if `dev.voidside.App.desktop` exists. A bare AppImage, or one
+/// The desktop only knows our icon, and the portal only accepts our app ID, if `dev.voidside.App.desktop` exists. A bare AppImage, or one
 /// renamed by a manager such as Gear Lever, has none, and the desktop then asks to bind the shortcut
 /// again on every start. Write a hidden one unless a real one is installed.
 #[cfg(target_os = "linux")]
-fn ensure_desktop_entry() -> std::io::Result<()> {
+pub fn ensure_desktop_entry() -> std::io::Result<()> {
     use std::{env, fs, path::PathBuf};
 
     const FILE: &str = "applications/dev.voidside.App.desktop";
@@ -80,13 +80,19 @@ fn ensure_desktop_entry() -> std::io::Result<()> {
     if installed {
         return Ok(());
     }
+    let icon = user.join("icons/hicolor/scalable/apps");
+    fs::create_dir_all(&icon)?;
+    fs::write(
+        icon.join("dev.voidside.App.svg"),
+        include_str!("../assets/icon.svg"),
+    )?;
     // An AppImage runs from a temporary mount; name the file itself.
     let program = match env::var_os("APPIMAGE") {
         Some(p) => PathBuf::from(p),
         None => env::current_exe()?,
     };
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Voidside\nExec=\"{}\"\nNoDisplay=true\n{OURS}\n",
+        "[Desktop Entry]\nType=Application\nName=Voidside\nIcon=dev.voidside.App\nExec=\"{}\"\nNoDisplay=true\n{OURS}\n",
         program.display()
     );
     if old.as_deref() != Some(entry.as_str()) {
@@ -102,9 +108,6 @@ async fn portal(preferred: &str, events: &Sender<Msg>) -> ashpd::Result<()> {
     use futures_lite::StreamExt;
 
     // Host apps must say who they are before using this portal. Older portals lack the call.
-    if let Err(e) = ensure_desktop_entry() {
-        eprintln!("voidside: cannot write the desktop entry: {e}");
-    }
     if let Ok(id) = "dev.voidside.App".parse() {
         let _ = ashpd::register_host_app(id).await;
     }

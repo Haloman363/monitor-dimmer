@@ -36,6 +36,7 @@ export default class Voidside extends Extension {
             APP, GNOME_IFACE, member, GNOME_PATH, null, Gio.DBusSignalFlags.NONE, callback);
         this._signals = [
             listen('Dim', (...args) => this._dim(...args[5].deepUnpack())),
+            listen('Label', (...args) => this._label(...args[5].deepUnpack())),
             listen('Refresh', () => this._refresh()),
         ];
 
@@ -289,6 +290,24 @@ export default class Voidside extends Extension {
                 }
             },
         });
+    }
+
+    // The monitor's number, for "which screen is which". 0 removes it.
+    _label(connector, number) {
+        const overlay = this._overlays.get(connector);
+        if (!overlay)
+            return;
+        overlay.destroy_all_children();
+        if (!number)
+            return;
+        const box = new St.Bin({width: overlay.width, height: overlay.height});
+        box.set_child(new St.Label({
+            text: `${number}`,
+            style: `color: white; font-weight: bold; font-size: ${Math.round(overlay.height / 3)}px;`,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        overlay.add_child(box);
     }
 
     _destroyOverlays() {

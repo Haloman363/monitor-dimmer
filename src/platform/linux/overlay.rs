@@ -58,7 +58,7 @@ use wayland_protocols::{
 use crate::{
     app::Msg,
     dimmer::SetDim,
-    platform::{Events, MonitorInfo},
+    platform::{Events, MonitorInfo, digit_rects},
 };
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -77,11 +77,7 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn set(&self, change: &SetDim) {
-        let _ = self.tx.send(Command::Dim(SetDim {
-            monitor: change.monitor.clone(),
-            level: change.level,
-            fade: change.fade,
-        }));
+        let _ = self.tx.send(Command::Dim(change.clone()));
     }
 
     /// Report which monitor holds the pointer (`Msg::Pointer`), for compositors that cannot be
@@ -210,7 +206,8 @@ struct Surface {
     to: f32,
     started: Instant,
     fade: Duration,
-    drawn: Option<u8>,
+    label: Option<u32>,
+    drawn: Option<(u8, Option<u32>)>,
 }
 
 impl Surface {
@@ -426,6 +423,7 @@ impl State {
                     to: 0.0,
                     started: Instant::now(),
                     fade: Duration::ZERO,
+                    label: None,
                     drawn: None,
                 },
             );
@@ -435,6 +433,7 @@ impl State {
             surface.to = change.level.clamp(0.0, 1.0);
             surface.started = Instant::now();
             surface.fade = change.fade;
+            surface.label = change.label;
         }
         self.animate();
         if !self.ticking {
@@ -480,19 +479,31 @@ fn draw(pool: &mut SlotPool, surface: &mut Surface, level: f32) {
         return;
     };
     let alpha = (level * 255.0).round() as u8;
-    if surface.drawn == Some(alpha) {
+    let key = (alpha, surface.label);
+    if surface.drawn == Some(key) {
         return;
     }
-    let Ok((buffer, canvas)) = pool.create_buffer(1, 1, 4, wl_shm::Format::Argb8888) else {
+    // One stretched pixel is enough for plain black; a number needs a buffer of the full size.
+    let (w, h) = match surface.label {
+        Some(_) => (width, height),
+        None => (1, 1),
+    };
+    let Ok((buffer, canvas)) = pool.create_buffer(w, h, w * 4, wl_shm::Format::Argb8888) else {
         return;
     };
-    canvas[..4].copy_from_slice(&[0, 0, 0, alpha]); // premultiplied black
+    canvas.as_chunks_mut::<4>().0.fill([0, 0, 0, alpha]); // premultiplied black
+    for (x, y, rw, rh) in surface.label.iter().flat_map(|n| digit_rects(*n, w, h)) {
+        for row in y.max(0)..(y + rh).min(h) {
+            let at = |x: i32| ((row * w + x.clamp(0, w)) * 4) as usize;
+            canvas[at(x)..at(x + rw)].fill(alpha); // premultiplied white
+        }
+    }
     let wl = surface.layer.wl_surface();
     if buffer.attach_to(wl).is_ok() {
         surface.viewport.set_destination(width, height);
-        wl.damage_buffer(0, 0, 1, 1);
+        wl.damage_buffer(0, 0, w, h);
         surface.layer.commit();
-        surface.drawn = Some(alpha);
+        surface.drawn = Some(key);
     }
 }
 

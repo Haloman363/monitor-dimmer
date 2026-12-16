@@ -90,7 +90,7 @@ impl Engine {
         let mut shown = self.status.clone();
         publish(Some(&shown));
         loop {
-            let msg = match self.dimmer.next_wake(start.elapsed()) {
+            let msg = match self.dimmer.next_wake() {
                 Some(at) => match inbox.recv_timeout(at.saturating_sub(start.elapsed())) {
                     Ok(msg) => Some(msg),
                     Err(RecvTimeoutError::Timeout) => None,
@@ -122,6 +122,7 @@ impl Engine {
                 monitor: monitor.name,
                 level: 0.0,
                 fade: Duration::ZERO,
+                label: None,
             });
         }
     }
@@ -151,7 +152,9 @@ impl Engine {
                 }
                 Event::Pointer { monitor }
             }
-            Msg::Monitors(monitors) => {
+            Msg::Monitors(mut monitors) => {
+                // Numbered left to right on every desktop.
+                monitors.sort_by_key(|m| (m.x, m.y));
                 if self.log {
                     eprintln!("monitors {monitors:?}");
                 }
@@ -213,6 +216,7 @@ impl Engine {
                 monitor: monitor.name,
                 level: 0.0,
                 fade: Duration::ZERO,
+                label: None,
             });
         }
         self.dimmer.resend();
@@ -224,7 +228,7 @@ impl Engine {
         if self.log && !change.fade.is_zero() {
             eprintln!("dim monitor={} level={}", change.monitor, change.level);
         }
-        // Identify always blinks an overlay: a backlight is too slow to blink.
+        // Identify always uses an overlay: a backlight cannot show a number.
         let method = self
             .dimmer
             .settings

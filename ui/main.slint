@@ -1,4 +1,4 @@
-import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, Palette, ScrollView, Slider, Switch, TabWidget } from "std-widgets.slint";
+import { AboutSlint, LineEdit, Palette, ScrollView } from "std-widgets.slint";
 
 export struct MonitorRow {
     name: string,
@@ -45,64 +45,317 @@ export component Tray inherits SystemTrayIcon {
     }
 }
 
-component Heading inherits Text {
-    font-size: 15px;
-    font-weight: 600;
+global Theme {
+    out property <color> accent: #8b6cf6;
+    out property <color> accent-soft: #8b6cf62e;
+    out property <color> muted: Palette.foreground.transparentize(38%);
+    out property <color> line: Palette.foreground.transparentize(90%);
+    out property <color> surface: Palette.foreground.transparentize(96%);
+    out property <color> hover: Palette.foreground.transparentize(93%);
 }
 
 component Hint inherits Text {
-    color: Palette.foreground.transparentize(35%);
+    color: Theme.muted;
+    font-size: 12px;
     wrap: word-wrap;
 }
 
-// A titled rounded panel.
+// A rounded panel, with an optional title.
 component Card inherits Rectangle {
-    background: Palette.alternate-background;
-    border-radius: 10px;
+    in property <string> title;
+    background: Theme.surface;
+    border-radius: 14px;
     border-width: 1px;
-    border-color: Palette.border;
+    border-color: Theme.line;
     VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
+        padding: 16px;
+        spacing: 12px;
+        if root.title != "": Text {
+            text: root.title;
+            font-size: 14px;
+            font-weight: 600;
+        }
         @children
     }
 }
 
-component Setting inherits HorizontalLayout {
+// A scrolling page with a heading and one line saying what it is for.
+component Page inherits ScrollView {
+    in property <string> title;
+    in property <string> subtitle;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 14px;
+        alignment: start;
+        VerticalLayout {
+            spacing: 4px;
+            Text { text: root.title; font-size: 22px; font-weight: 700; }
+            Hint { text: root.subtitle; }
+        }
+        @children
+    }
+}
+
+component NavItem inherits Rectangle {
     in property <string> label;
+    in property <bool> selected;
+    callback activated();
+
+    height: 36px;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    background: root.selected ? Theme.accent-soft : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: 120ms; }
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.selected ? 18px : 0px;
+        border-radius: 2px;
+        background: Theme.accent;
+        animate height { duration: 160ms; easing: ease-out; }
+    }
+    Text {
+        x: 14px;
+        text: root.label;
+        height: 100%;
+        vertical-alignment: center;
+        font-weight: root.selected ? 600 : 400;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.activated();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+}
+
+component Badge inherits Rectangle {
+    in property <int> number;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: Theme.accent-soft;
+    Text { text: root.number; font-weight: 700; color: Theme.accent; }
+}
+
+component Toggle inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> label: text;
+    in-out property <bool> checked;
+    callback toggled();
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled();
+    }
+    spacing: 8px;
+    horizontal-stretch: 0;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.flip(); }
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 40px;
+            height: 22px;
+            border-radius: 11px;
+            border-width: focus.has-focus ? 2px : 0px;
+            border-color: Palette.foreground;
+            background: root.checked ? Theme.accent : Palette.foreground.transparentize(78%);
+            animate background { duration: 140ms; }
+            Rectangle {
+                x: root.checked ? parent.width - self.width - 3px : 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: white;
+                animate x { duration: 140ms; easing: ease-out; }
+            }
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        root.flip();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.flip(); }
+            }
+        }
+    }
+    if root.text != "": Text { text: root.text; vertical-alignment: center; }
+}
+
+component Slider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <bool> enabled: true;
+    in property <string> label;
+    in-out property <float> value;
+    callback released();
+    property <float> part: clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
+    function set(v: float) {
+        root.value = round(clamp(v, root.minimum, root.maximum));
+    }
+    function step(by: float) {
+        root.set(root.value + by);
+        root.released();
+    }
+    height: 22px;
+    horizontal-stretch: 1;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-action-increment => { root.step((root.maximum - root.minimum) / 20); }
+    accessible-action-decrement => { root.step((root.minimum - root.maximum) / 20); }
+    Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
+        height: 4px;
+        border-radius: 2px;
+        background: Palette.foreground.transparentize(85%);
+        Rectangle {
+            x: 0;
+            width: parent.width * root.part;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    Rectangle {
+        x: (parent.width - 16px) * root.part;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: white;
+        border-width: focus.has-focus || touch.has-hover || touch.pressed ? 5px : 4px;
+        border-color: Theme.accent;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                root.step((root.minimum - root.maximum) / 100);
+                return accept;
+            }
+            if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                root.step((root.maximum - root.minimum) / 100);
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function follow() {
+            root.set(root.minimum + (self.mouse-x - 8px) / (self.width - 16px) * (root.maximum - root.minimum));
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                self.follow();
+            }
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                root.released();
+            }
+        }
+        moved => {
+            if self.pressed {
+                self.follow();
+            }
+        }
+    }
+}
+
+component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 34px;
+    min-width: label.preferred-width + 28px;
+    horizontal-stretch: 0;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : root.primary ? 0px : 1px;
+    border-color: focus.has-focus ? Palette.foreground : Theme.line;
+    background: root.primary ? (touch.has-hover ? Theme.accent.brighter(12%) : Theme.accent)
+        : (touch.has-hover ? Theme.hover.darker(20%) : Theme.hover);
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    label := Text {
+        text: root.text;
+        color: root.primary ? white : Palette.foreground;
+        font-weight: 600;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Setting inherits VerticalLayout {
+    in property <string> label;
+    in property <string> about;
     in property <string> suffix;
     in property <float> minimum;
     in property <float> maximum;
     in-out property <float> value;
     callback released();
-    spacing: 12px;
-    Text {
-        text: root.label;
-        width: 170px;
-        vertical-alignment: center;
+    spacing: 4px;
+    HorizontalLayout {
+        Text { text: root.label; }
+        Rectangle { }
+        Text { text: round(root.value) + root.suffix; color: Theme.accent; font-weight: 600; }
     }
+    if root.about != "": Hint { text: root.about; }
     Slider {
-        accessible-label: root.label;
+        label: root.label;
         minimum: root.minimum;
         maximum: root.maximum;
         value <=> root.value;
         released => { root.released(); }
-    }
-    Text {
-        text: round(root.value) + root.suffix;
-        width: 70px;
-        horizontal-alignment: right;
-        vertical-alignment: center;
     }
 }
 
 export component SettingsWindow inherits Window {
     title: "Voidside";
     icon: @image-url("../assets/icon.svg");
-    preferred-width: 640px;
-    preferred-height: 560px;
-    min-width: 520px;
-    min-height: 420px;
+    preferred-width: 780px;
+    preferred-height: 660px;
+    min-width: 660px;
+    min-height: 460px;
 
     in property <bool> paused;
     in property <string> problem;
@@ -134,176 +387,210 @@ export component SettingsWindow inherits Window {
     callback identify(string);
     callback autostart-toggled(bool);
 
-    VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
+    property <int> page: 0;
 
-        HorizontalLayout {
-            spacing: 10px;
-            Image {
-                source: @image-url("../assets/icon.svg");
-                width: 32px;
-                height: 32px;
-            }
+    HorizontalLayout {
+        // Sidebar
+        Rectangle {
+            width: 184px;
+            background: Theme.surface;
             VerticalLayout {
-                alignment: center;
-                Text { text: "Voidside"; font-size: 18px; font-weight: 700; }
-                Hint { text: root.paused ? "Paused" : "Watching for fullscreen apps"; }
-            }
-            Rectangle { }
-            VerticalLayout {
-                alignment: center;
-                Switch {
-                    text: "Dimming";
-                    checked: !root.paused;
-                    toggled => { root.toggle-pause(); }
-                }
-            }
-        }
-
-        if root.problem != "": Rectangle {
-            background: #7a2e2e;
-            border-radius: 8px;
-            VerticalLayout {
-                padding: 10px;
-                Text { text: root.problem; color: white; wrap: word-wrap; }
-            }
-        }
-
-        TabWidget {
-            Tab {
-                title: "Monitors";
-                ScrollView {
-                    VerticalLayout {
-                        padding: 10px;
-                        spacing: 10px;
-                        alignment: start;
-
-                        picture := Rectangle {
-                            height: 120px;
-                            property <float> scale: min((self.width / 1px) / root.desk-w, (self.height / 1px) / root.desk-h);
-                            property <length> left: (self.width - root.desk-w * self.scale * 1px) / 2;
-                            for m in root.monitors: Rectangle {
-                                x: picture.left + (m.x - root.desk-x) * picture.scale * 1px;
-                                y: (m.y - root.desk-y) * picture.scale * 1px;
-                                width: m.w * picture.scale * 1px - 4px;
-                                height: m.h * picture.scale * 1px - 4px;
-                                border-radius: 6px;
-                                border-width: 2px;
-                                border-color: m.excluded ? Palette.border : Palette.accent-background;
-                                background: Palette.alternate-background;
-                                Rectangle {
-                                    background: black.with-alpha(m.excluded ? 0.0 : m.level / 100);
-                                    border-radius: parent.border-radius;
-                                }
-                                Text { text: m.name; color: white; }
-                                TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.identify(m.name); }
-                                }
-                                accessible-role: button;
-                                accessible-label: "Identify " + m.name;
-                                accessible-action-default => { root.identify(m.name); }
-                            }
-                        }
-                        Hint { text: "Click a screen above to make it blink."; horizontal-alignment: center; }
-
-                        for m[i] in root.monitors: Card {
-                            HorizontalLayout {
-                                spacing: 10px;
-                                Heading { text: m.name; vertical-alignment: center; }
-                                Rectangle { }
-                                CheckBox {
-                                    text: "Never dim";
-                                    checked: m.excluded;
-                                    toggled => { root.monitor-edited(i, m.level, self.checked, m.backlight); }
-                                }
-                                ComboBox {
-                                    accessible-label: "Dimming method for " + m.name;
-                                    width: 190px;
-                                    model: ["Overlay", "Backlight (DDC/CI)"];
-                                    current-index: m.backlight ? 1 : 0;
-                                    selected => { root.monitor-edited(i, m.level, m.excluded, self.current-index == 1); }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: 12px;
-                                Text { text: "Dim level"; width: 170px; vertical-alignment: center; }
-                                slider := Slider {
-                                    accessible-label: "Dim level for " + m.name;
-                                    minimum: 0;
-                                    maximum: 100;
-                                    enabled: !m.excluded;
-                                    value: m.level;
-                                    released => { root.monitor-edited(i, self.value, m.excluded, m.backlight); }
-                                }
-                                Text {
-                                    text: round(slider.value) + "%";
-                                    width: 70px;
-                                    horizontal-alignment: right;
-                                    vertical-alignment: center;
-                                }
-                            }
-                        }
-
-                        Button {
-                            text: "Preview dimming for 3 seconds";
-                            clicked => { root.preview(); }
-                        }
-                    }
-                }
-            }
-
-            Tab {
-                title: "Timing";
-                ScrollView {
-                    VerticalLayout {
-                        padding: 10px;
-                        spacing: 10px;
-                        alignment: start;
-                        Card {
-                            Heading { text: "Level"; }
-                            Setting {
-                                label: "Default dim level"; suffix: "%"; minimum: 0; maximum: 100;
-                                value <=> root.level; released => { root.changed(); }
-                            }
-                        }
-                        Card {
-                            Heading { text: "Fades"; }
-                            Setting {
-                                label: "Fade to dark"; suffix: " ms"; minimum: 0; maximum: 2000;
-                                value <=> root.fade-in; released => { root.changed(); }
-                            }
-                            Setting {
-                                label: "Fade back"; suffix: " ms"; minimum: 0; maximum: 2000;
-                                value <=> root.fade-out; released => { root.changed(); }
-                            }
-                        }
-                        Card {
-                            Heading { text: "Delays"; }
-                            Setting {
-                                label: "Hover before clearing"; suffix: " ms"; minimum: 0; maximum: 2000;
-                                value <=> root.hover-dwell; released => { root.changed(); }
-                            }
-                            Setting {
-                                label: "Dim again after leaving"; suffix: " ms"; minimum: 0; maximum: 10000;
-                                value <=> root.redim-delay; released => { root.changed(); }
-                            }
-                            Setting {
-                                label: "Wait after alt-tab"; suffix: " ms"; minimum: 0; maximum: 2000;
-                                value <=> root.release-delay; released => { root.changed(); }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Tab {
-                title: "Apps";
-                VerticalLayout {
-                    padding: 10px;
+                padding: 12px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-left: 4px;
+                    padding-top: 4px;
+                    padding-bottom: 14px;
                     spacing: 10px;
-                    Hint { text: "Fullscreen windows of these apps never dim your other monitors."; }
+                    Image {
+                        source: @image-url("../assets/icon.svg");
+                        width: 32px;
+                        height: 32px;
+                    }
+                    Text { text: "Voidside"; font-size: 17px; font-weight: 700; vertical-alignment: center; }
+                }
+                for name[i] in ["Monitors", "Timing", "Apps", "General"]: NavItem {
+                    label: name;
+                    selected: root.page == i;
+                    activated => { root.page = i; }
+                }
+                Rectangle { vertical-stretch: 1; }
+                Card {
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 4px;
+                            background: root.paused ? #d9a441 : #4cc38a;
+                        }
+                        Text { text: root.paused ? "Paused" : "Watching"; vertical-alignment: center; }
+                        Rectangle { }
+                    }
+                    Toggle {
+                        text: "Dimming";
+                        checked: !root.paused;
+                        toggled => { root.toggle-pause(); }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            if root.problem != "": Rectangle {
+                background: #7a2e2e;
+                VerticalLayout {
+                    padding: 12px;
+                    Text { text: root.problem; color: white; wrap: word-wrap; }
+                }
+            }
+
+            if root.page == 0: Page {
+                title: "Monitors";
+                subtitle: "Click a screen to show its number on it.";
+
+                Card {
+                    picture := Rectangle {
+                        height: 130px;
+                        property <float> scale: min((self.width / 1px) / root.desk-w, (self.height / 1px) / root.desk-h);
+                        property <length> left: (self.width - root.desk-w * self.scale * 1px) / 2;
+                        property <length> top: (self.height - root.desk-h * self.scale * 1px) / 2;
+                        for m[i] in root.monitors: screen := Rectangle {
+                            x: picture.left + (m.x - root.desk-x) * picture.scale * 1px;
+                            y: picture.top + (m.y - root.desk-y) * picture.scale * 1px;
+                            width: m.w * picture.scale * 1px - 6px;
+                            height: m.h * picture.scale * 1px - 6px;
+                            border-radius: 8px;
+                            border-width: touch.has-hover ? 3px : 2px;
+                            border-color: m.excluded ? Theme.line : Theme.accent;
+                            background: @linear-gradient(160deg, #4a3d78 0%, #1d1930 100%);
+                            accessible-role: button;
+                            accessible-label: "Identify " + m.name;
+                            accessible-action-default => { root.identify(m.name); }
+                            Rectangle {
+                                background: black.with-alpha(m.excluded ? 0.0 : m.level / 130);
+                                border-radius: parent.border-radius;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: i + 1; color: white; font-size: 30px; font-weight: 700; horizontal-alignment: center; }
+                                Text { text: m.name; color: #ffffffb0; font-size: 11px; horizontal-alignment: center; }
+                            }
+                            touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.identify(m.name); }
+                            }
+                        }
+                    }
+                }
+
+                for m[i] in root.monitors: Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Badge { number: i + 1; y: (parent.height - self.height) / 2; }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: m.name; font-size: 14px; font-weight: 600; }
+                            Hint { text: round(m.w) + " × " + round(m.h); wrap: no-wrap; }
+                        }
+                        Rectangle { }
+                        Toggle {
+                            text: "Dim this screen";
+                            checked: !m.excluded;
+                            toggled => { root.monitor-edited(i, m.level, !self.checked, m.backlight); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: "Level"; width: 56px; vertical-alignment: center; }
+                        slider := Slider {
+                            label: "Dim level for " + m.name;
+                            minimum: 0;
+                            maximum: 100;
+                            enabled: !m.excluded;
+                            value: m.level;
+                            released => { root.monitor-edited(i, self.value, m.excluded, m.backlight); }
+                        }
+                        Text {
+                            text: round(slider.value) + "%";
+                            width: 40px;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                            color: Theme.accent;
+                            font-weight: 600;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: "Method"; width: 56px; vertical-alignment: center; }
+                        for method[j] in ["Overlay", "Backlight (DDC/CI)"]: Button {
+                            text: method;
+                            primary: m.backlight == (j == 1);
+                            enabled: !m.excluded;
+                            clicked => { root.monitor-edited(i, m.level, m.excluded, j == 1); }
+                        }
+                        Rectangle { }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    Button {
+                        text: "Preview dimming for 3 seconds";
+                        primary: true;
+                        clicked => { root.preview(); }
+                    }
+                }
+            }
+
+            if root.page == 1: Page {
+                title: "Timing";
+                subtitle: "How dark, how fast, and how long to wait.";
+                Card {
+                    title: "Level";
+                    Setting {
+                        label: "Default dim level"; suffix: "%"; minimum: 0; maximum: 100;
+                        about: "Used by screens without their own level.";
+                        value <=> root.level; released => { root.changed(); }
+                    }
+                }
+                Card {
+                    title: "Fades";
+                    Setting {
+                        label: "Fade to dark"; suffix: " ms"; minimum: 0; maximum: 2000;
+                        value <=> root.fade-in; released => { root.changed(); }
+                    }
+                    Setting {
+                        label: "Fade back"; suffix: " ms"; minimum: 0; maximum: 2000;
+                        value <=> root.fade-out; released => { root.changed(); }
+                    }
+                }
+                Card {
+                    title: "Delays";
+                    Setting {
+                        label: "Hover before clearing"; suffix: " ms"; minimum: 0; maximum: 2000;
+                        about: "Rest the pointer this long on a dimmed screen to clear it.";
+                        value <=> root.hover-dwell; released => { root.changed(); }
+                    }
+                    Setting {
+                        label: "Dim again after leaving"; suffix: " ms"; minimum: 0; maximum: 10000;
+                        about: "Time before a cleared screen dims again.";
+                        value <=> root.redim-delay; released => { root.changed(); }
+                    }
+                    Setting {
+                        label: "Wait after alt-tab"; suffix: " ms"; minimum: 0; maximum: 2000;
+                        about: "Stops a flash when focus changes only briefly.";
+                        value <=> root.release-delay; released => { root.changed(); }
+                    }
+                }
+            }
+
+            if root.page == 2: Page {
+                title: "Apps";
+                subtitle: "Fullscreen windows of these apps never dim your other monitors.";
+                Card {
                     HorizontalLayout {
                         spacing: 8px;
                         entry := LineEdit {
@@ -312,67 +599,66 @@ export component SettingsWindow inherits Window {
                         }
                         Button {
                             text: "Add";
+                            primary: true;
                             clicked => { root.add-app(entry.text); entry.text = ""; }
                         }
                     }
-                    if root.last-app != "": Button {
-                        text: "Add last fullscreen app: " + root.last-app;
-                        clicked => { root.add-app(root.last-app); }
+                    if root.last-app != "": HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            text: "Add last fullscreen app: " + root.last-app;
+                            clicked => { root.add-app(root.last-app); }
+                        }
                     }
-                    ScrollView {
-                        VerticalLayout {
-                            spacing: 6px;
-                            alignment: start;
-                            for app[i] in root.never-dim: Card {
-                                HorizontalLayout {
-                                    Text { text: app; vertical-alignment: center; }
-                                    Rectangle { }
-                                    Button {
-                                        text: "Remove";
-                                        clicked => { root.remove-app(i); }
-                                    }
-                                }
-                            }
+                }
+                if root.never-dim.length == 0: Hint {
+                    text: "No apps yet. Video players are a good first choice.";
+                    horizontal-alignment: center;
+                }
+                for app[i] in root.never-dim: Card {
+                    HorizontalLayout {
+                        Text { text: app; vertical-alignment: center; }
+                        Rectangle { }
+                        Button {
+                            text: "Remove";
+                            clicked => { root.remove-app(i); }
                         }
                     }
                 }
             }
 
-            Tab {
+            if root.page == 3: Page {
                 title: "General";
-                ScrollView {
-                    VerticalLayout {
-                        padding: 10px;
-                        spacing: 10px;
+                subtitle: "Startup, shortcut and about.";
+                Card {
+                    title: "Startup";
+                    Toggle {
+                        text: "Start Voidside when I log in";
+                        checked <=> root.autostart;
+                        toggled => { root.autostart-toggled(self.checked); }
+                    }
+                }
+                Card {
+                    title: "Pause shortcut";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit {
+                            text <=> root.hotkey;
+                            accepted => { root.changed(); }
+                        }
+                        Button { text: "Save"; clicked => { root.changed(); } }
+                    }
+                    Hint {
+                        text: (root.bound-hotkey != "" ? "Active: " + root.bound-hotkey + ". " : "")
+                            + "Takes effect after a restart. You can also bind your own key to: voidside --toggle";
+                    }
+                }
+                Card {
+                    title: "About";
+                    Hint { text: "Voidside dims your other monitors while you play."; }
+                    HorizontalLayout {
                         alignment: start;
-                        Card {
-                            Heading { text: "Startup"; }
-                            CheckBox {
-                                text: "Start Voidside when I log in";
-                                checked <=> root.autostart;
-                                toggled => { root.autostart-toggled(self.checked); }
-                            }
-                        }
-                        Card {
-                            Heading { text: "Pause shortcut"; }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                LineEdit {
-                                    text <=> root.hotkey;
-                                    accepted => { root.changed(); }
-                                }
-                                Button { text: "Save"; clicked => { root.changed(); } }
-                            }
-                            Hint {
-                                text: (root.bound-hotkey != "" ? "Active: " + root.bound-hotkey + ". " : "")
-                                    + "Takes effect after a restart. You can also bind your own key to: voidside --toggle";
-                            }
-                        }
-                        Card {
-                            Heading { text: "About"; }
-                            Hint { text: "Voidside dims your other monitors while you play."; }
-                            AboutSlint { }
-                        }
+                        AboutSlint { width: 180px; height: 96px; }
                     }
                 }
             }

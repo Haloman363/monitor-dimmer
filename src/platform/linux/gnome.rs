@@ -200,6 +200,13 @@ impl Backend for Gnome {
             levels.remove(&change.monitor);
         }
         self.emit(&change.monitor, level, ms);
+        let body = (change.monitor.as_str(), change.label.unwrap_or(0));
+        if let Err(e) = self
+            .connection
+            .emit_signal(None::<&str>, PATH, IFACE, "Label", &body)
+        {
+            eprintln!("voidside: cannot reach the GNOME extension: {e}");
+        }
     }
 
     fn brightness(&self) -> Option<Box<dyn Brightness>> {

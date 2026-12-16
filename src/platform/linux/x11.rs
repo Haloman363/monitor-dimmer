@@ -35,7 +35,7 @@ use crate::{
     app::Msg,
     brightness::Brightness,
     dimmer::SetDim,
-    platform::{Backend, Events, MonitorInfo},
+    platform::{Backend, Events, MonitorInfo, digit_rects},
 };
 
 const FRAME: Duration = Duration::from_millis(16);
@@ -120,11 +120,7 @@ pub fn start(events: Events) -> Result<Box<dyn Backend>, String> {
 
 impl Backend for X11 {
     fn set_dim(&self, change: &SetDim) {
-        let _ = self.tx.send(Input::Dim(SetDim {
-            monitor: change.monitor.clone(),
-            level: change.level,
-            fade: change.fade,
-        }));
+        let _ = self.tx.send(Input::Dim(change.clone()));
     }
 
     fn brightness(&self) -> Option<Box<dyn Brightness>> {
@@ -249,6 +245,9 @@ struct Fade {
     started: Instant,
     length: Duration,
     drawn: Option<u32>,
+    label: Option<u32>,
+    /// The number currently on the window.
+    labelled: Option<u32>,
 }
 
 impl Fade {
@@ -275,6 +274,7 @@ struct State {
     atoms: Atoms,
     root: Window,
     black: u32,
+    white: u32,
     /// `_NET_WM_CM_Sn`, owned by the compositing manager.
     cm_selection: u32,
     compositor: Option<Window>,
@@ -332,6 +332,7 @@ impl State {
             .atom;
         let root = conn.setup().roots[screen].root;
         let black = conn.setup().roots[screen].black_pixel;
+        let white = conn.setup().roots[screen].white_pixel;
         let wake = conn.generate_id().map_err(|e| text(&e))?;
         conn.create_window(
             COPY_DEPTH_FROM_PARENT,
@@ -367,6 +368,7 @@ impl State {
             atoms,
             root,
             black,
+            white,
             cm_selection,
             compositor: None,
             wake,
@@ -715,7 +717,10 @@ impl State {
             started: Instant::now(),
             length: Duration::ZERO,
             drawn: None,
+            label: None,
+            labelled: None,
         });
+        fade.label = change.label;
         fade.from = fade.level();
         fade.to = level;
         fade.started = Instant::now();
@@ -783,9 +788,19 @@ impl State {
                     let window = overlay(&self.conn, &self.atoms, self.root, self.black, monitor)?;
                     fade.window = Some(window);
                     fade.drawn = None;
+                    fade.labelled = None;
                     window
                 }
             };
+            if fade.labelled != fade.label {
+                self.conn.destroy_subwindows(window)?;
+                if let Some(number) = fade.label
+                    && let Some(monitor) = self.monitors.iter().find(|m| &m.name == name)
+                {
+                    number_windows(&self.conn, window, self.white, number, monitor)?;
+                }
+                fade.labelled = fade.label;
+            }
             if fade.drawn != Some(opacity) {
                 self.conn.change_property32(
                     PropMode::REPLACE,
@@ -817,6 +832,34 @@ impl State {
         }
         Ok(())
     }
+}
+
+/// Spell `number` with white child windows of the overlay. They share its opacity.
+fn number_windows(
+    conn: &RustConnection,
+    parent: Window,
+    white: u32,
+    number: u32,
+    monitor: &MonitorInfo,
+) -> XResult<()> {
+    for (x, y, width, height) in digit_rects(number, monitor.width, monitor.height) {
+        let segment = conn.generate_id()?;
+        conn.create_window(
+            COPY_DEPTH_FROM_PARENT,
+            segment,
+            parent,
+            x as i16,
+            y as i16,
+            width as u16,
+            height as u16,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            COPY_FROM_PARENT,
+            &CreateWindowAux::new().background_pixel(white),
+        )?;
+        conn.map_window(segment)?;
+    }
+    Ok(())
 }
 
 /// An unmapped black window over `monitor` that lets all input through.

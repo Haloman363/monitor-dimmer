@@ -93,7 +93,16 @@ fn run() -> Result<(), String> {
         // At login the tray may not be up yet, and an icon registered too early is lost.
         platform::wait_for_tray(&instance);
     }
+    // Before any window: the desktop matches the app ID to a desktop entry to find our icon.
+    #[cfg(target_os = "linux")]
+    if let Err(e) = hotkey::ensure_desktop_entry() {
+        eprintln!("voidside: cannot write the desktop entry: {e}");
+    }
     ui::init(tx.clone()).map_err(|e| format!("cannot start the interface: {e}"))?;
+    // After the tray has started the toolkit, and before the settings window exists.
+    if let Err(e) = slint::set_xdg_app_id("dev.voidside.App") {
+        eprintln!("voidside: cannot set the app ID: {e}");
+    }
     let _hotkey = hotkey::register(&hotkey_preference, tx.clone());
     let worker = std::thread::spawn(move || {
         engine.run(rx, |status: Option<&Status>| {
