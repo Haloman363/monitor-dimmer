@@ -237,6 +237,16 @@ fn fill(window: &SettingsWindow, status: &Status) {
     window.set_never_dim(ModelRc::new(VecModel::from(apps)));
 }
 
+/// Re-register the login entry if it is on, so it follows the AppImage when it moves.
+pub fn refresh_autostart() {
+    if std::env::var_os("APPIMAGE").is_none() {
+        return; // a dev build must not claim the login entry
+    }
+    if let Some(a) = autostart().filter(|a| a.is_enabled().unwrap_or(false)) {
+        let _ = a.enable();
+    }
+}
+
 fn autostart() -> Option<auto_launch::AutoLaunch> {
     // An AppImage runs from a temporary mount; register the file itself.
     let program = std::env::var_os("APPIMAGE")

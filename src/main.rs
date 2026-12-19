@@ -98,6 +98,7 @@ fn run() -> Result<(), String> {
     if let Err(e) = hotkey::ensure_desktop_entry() {
         eprintln!("voidside: cannot write the desktop entry: {e}");
     }
+    ui::refresh_autostart();
     ui::init(tx.clone()).map_err(|e| format!("cannot start the interface: {e}"))?;
     // After the tray has started the toolkit, and before the settings window exists.
     if let Err(e) = slint::set_xdg_app_id("dev.voidside.App") {
