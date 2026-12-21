@@ -15,6 +15,8 @@ pub enum Event {
         monitor: Option<String>,
     },
     Monitors(Vec<String>),
+    /// Every visible window as `(app, monitor)`.
+    Windows(Vec<(String, String)>),
     Pause(bool),
     /// Dim every non-excluded monitor for a moment, so the user can see the level.
     Preview(Duration),
@@ -43,6 +45,7 @@ pub struct Dimmer {
     pointer_since: Duration,
     /// Monitors cleared by hover. `None` while the pointer is there, else when to dim again.
     cleared: BTreeMap<String, Option<Duration>>,
+    windows: Vec<(String, String)>,
     paused: bool,
     preview_until: Option<Duration>,
     identify: Option<(String, Duration)>,
@@ -96,6 +99,7 @@ impl Dimmer {
                 self.cleared.retain(|m, _| monitors.contains(m));
                 self.monitors = monitors;
             }
+            Event::Windows(windows) => self.windows = windows,
             Event::Pause(paused) => self.paused = paused,
             Event::Preview(length) => self.preview_until = Some(now + length),
             Event::Identify(monitor) => {
@@ -186,11 +190,23 @@ impl Dimmer {
         })
     }
 
+    fn keeps_bright(&self, monitor: &str) -> bool {
+        self.windows.iter().any(|(app, on)| {
+            on == monitor
+                && self
+                    .settings
+                    .keep_bright
+                    .iter()
+                    .any(|entry| app_matches(entry, app))
+        })
+    }
+
     fn level(&self, monitor: &String) -> f32 {
         let own = self.settings.monitors.get(monitor);
         let playing = !self.paused
             && self.game.as_ref().is_some_and(|game| game != monitor)
-            && !self.cleared.contains_key(monitor);
+            && !self.cleared.contains_key(monitor)
+            && !self.keeps_bright(monitor);
         let dim = (playing || self.preview_until.is_some()) && !own.is_some_and(|m| m.excluded);
         if !dim {
             return 0.0;
@@ -199,6 +215,12 @@ impl Dimmer {
             .unwrap_or(self.settings.level)
             .clamp(0.0, 1.0)
     }
+}
+
+/// `moonlight` matches `Moonlight` and the flatpak id `com.moonlight_stream.Moonlight`.
+pub fn app_matches(entry: &str, class: &str) -> bool {
+    let (entry, class) = (entry.to_lowercase(), class.to_lowercase());
+    class == entry || class.ends_with(&format!(".{entry}"))
 }
 
 fn ms(n: u64) -> Duration {
@@ -315,6 +337,31 @@ mod tests {
         });
         step(&mut d, Event::Monitors(vec!["A".into(), "B".into()]), 0);
         assert_eq!(step(&mut d, focus("mpv", "A", true), 0), []);
+    }
+
+    #[test]
+    fn keep_bright_app_shields_its_monitor() {
+        let mut d = Dimmer::new(Settings {
+            keep_bright: vec!["moonlight".into()],
+            ..Default::default()
+        });
+        step(
+            &mut d,
+            Event::Monitors(vec!["A".into(), "B".into(), "C".into()]),
+            0,
+        );
+        step(&mut d, focus("game", "A", true), 0);
+        let win = |app: &str, m: &str| vec![(app.to_string(), m.to_string())];
+        let shown = step(
+            &mut d,
+            Event::Windows(win("com.moonlight_stream.Moonlight", "B")),
+            100,
+        );
+        assert_eq!(shown, [set("B", 0.0, 150)]);
+        assert_eq!(
+            step(&mut d, Event::Windows(vec![]), 200),
+            [set("B", 0.7, 400)]
+        );
     }
 
     #[test]

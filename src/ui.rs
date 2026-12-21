@@ -148,6 +148,21 @@ fn create(status: &Status) -> Result<SettingsWindow, slint::PlatformError> {
             }
         });
     });
+    window.on_add_bright(|app| {
+        let app = app.trim().to_string();
+        edit(|s| {
+            if !app.is_empty() && !s.keep_bright.contains(&app) {
+                s.keep_bright.push(app);
+            }
+        });
+    });
+    window.on_remove_bright(|index| {
+        edit(|s| {
+            if (index as usize) < s.keep_bright.len() {
+                s.keep_bright.remove(index as usize);
+            }
+        });
+    });
     window.on_toggle_pause(|| send(Msg::Request(Request::TogglePause)));
     window.on_preview(|| send(Msg::Preview));
     window.on_identify(|name| send(Msg::Identify(name.into())));
@@ -235,6 +250,19 @@ fn fill(window: &SettingsWindow, status: &Status) {
     window.set_monitors(ModelRc::new(VecModel::from(rows)));
     let apps: Vec<SharedString> = s.never_dim.iter().map(Into::into).collect();
     window.set_never_dim(ModelRc::new(VecModel::from(apps)));
+    let bright: Vec<SharedString> = s.keep_bright.iter().map(Into::into).collect();
+    window.set_keep_bright(ModelRc::new(VecModel::from(bright)));
+    let open: Vec<SharedString> = status
+        .open_apps
+        .iter()
+        .filter(|a| {
+            !s.keep_bright
+                .iter()
+                .any(|k| voidside::dimmer::app_matches(k, a))
+        })
+        .map(|a| a.as_str().into())
+        .collect();
+    window.set_open_apps(ModelRc::new(VecModel::from(open)));
 }
 
 /// Re-register the login entry if it is on, so it follows the AppImage when it moves.

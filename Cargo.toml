@@ -1,6 +1,6 @@
 [package]
 name = "voidside"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 description = "Dims your other monitors while you play fullscreen"
 license = "MIT"

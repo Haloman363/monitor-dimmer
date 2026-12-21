@@ -41,6 +41,16 @@ impl Service {
         });
     }
 
+    /// Lines of `app<TAB>monitor`.
+    fn windows(&self, list: String) {
+        let windows = list
+            .lines()
+            .filter_map(|l| l.split_once('\t'))
+            .map(|(app, monitor)| (app.to_string(), monitor.to_string()))
+            .collect();
+        let _ = self.0.send(Msg::Windows(windows));
+    }
+
     fn pointer(&self, monitor: String) {
         let monitor = Some(monitor).filter(|m| !m.is_empty());
         let _ = self.0.send(Msg::Pointer(monitor));

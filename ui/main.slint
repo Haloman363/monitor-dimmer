@@ -365,6 +365,8 @@ export component SettingsWindow inherits Window {
     in property <string> bound-hotkey;
     in property <[MonitorRow]> monitors;
     in property <[string]> never-dim;
+    in property <[string]> keep-bright;
+    in property <[string]> open-apps;
     // Bounds of all monitors, for the layout picture.
     in property <float> desk-x;
     in property <float> desk-y;
@@ -384,6 +386,8 @@ export component SettingsWindow inherits Window {
     callback monitor-edited(int, float, bool, bool);
     callback add-app(string);
     callback remove-app(int);
+    callback add-bright(string);
+    callback remove-bright(int);
     callback toggle-pause();
     callback preview();
     callback identify(string);
@@ -591,8 +595,10 @@ export component SettingsWindow inherits Window {
 
             if root.page == 2: Page {
                 title: "Apps";
-                subtitle: "Fullscreen windows of these apps never dim your other monitors.";
+                subtitle: "Choose which apps are exempt from dimming.";
                 Card {
+                    title: "Never start dimming";
+                    Hint { text: "Fullscreen windows of these apps never dim your other monitors."; }
                     HorizontalLayout {
                         spacing: 8px;
                         entry := LineEdit {
@@ -624,6 +630,41 @@ export component SettingsWindow inherits Window {
                         Button {
                             text: "Remove";
                             clicked => { root.remove-app(i); }
+                        }
+                    }
+                }
+                Card {
+                    title: "Keep bright";
+                    Hint { text: "A screen showing a window of one of these apps stays undimmed while you play, for example a Moonlight stream."; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        bright-entry := LineEdit {
+                            placeholder-text: "App name, for example moonlight";
+                            accepted(text) => { root.add-bright(text); self.text = ""; }
+                        }
+                        Button {
+                            text: "Add";
+                            primary: true;
+                            clicked => { root.add-bright(bright-entry.text); bright-entry.text = ""; }
+                        }
+                    }
+                    if root.open-apps.length > 0: Hint { text: "Open now:"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for app in root.open-apps: Button {
+                            text: app;
+                            clicked => { root.add-bright(app); }
+                        }
+                    }
+                }
+                for app[i] in root.keep-bright: Card {
+                    HorizontalLayout {
+                        Text { text: app; vertical-alignment: center; }
+                        Rectangle { }
+                        Button {
+                            text: "Remove";
+                            clicked => { root.remove-bright(i); }
                         }
                     }
                 }

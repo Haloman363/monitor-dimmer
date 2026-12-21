@@ -22,6 +22,8 @@ pub enum Msg {
         fullscreen: bool,
     },
     Pointer(Option<String>),
+    /// Every visible window as `(app, monitor)`.
+    Windows(Vec<(String, String)>),
     Monitors(Vec<MonitorInfo>),
     Request(Request),
     /// Settings changed in the UI.
@@ -45,6 +47,8 @@ pub struct Status {
     pub paused: bool,
     /// The app "Never dim" would add: the last fullscreen one.
     pub last_app: Option<String>,
+    /// Apps with a window open, for the "keep bright" suggestions.
+    pub open_apps: Vec<String>,
     pub problem: Option<String>,
     pub hotkey: Option<String>,
 }
@@ -151,6 +155,13 @@ impl Engine {
                     eprintln!("pointer monitor={monitor:?}");
                 }
                 Event::Pointer { monitor }
+            }
+            Msg::Windows(windows) => {
+                let mut apps: Vec<String> = windows.iter().map(|w| w.0.clone()).collect();
+                apps.sort_by_key(|a| a.to_lowercase());
+                apps.dedup();
+                self.status.open_apps = apps;
+                Event::Windows(windows)
             }
             Msg::Monitors(mut monitors) => {
                 // Numbered left to right on every desktop.

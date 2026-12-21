@@ -17,6 +17,8 @@ pub struct Settings {
     /// Preferred pause shortcut. The desktop may bind a different one.
     pub hotkey: String,
     pub never_dim: Vec<String>,
+    /// Apps whose windows keep their monitor undimmed while a game runs.
+    pub keep_bright: Vec<String>,
     // Tables must come after plain values in TOML.
     pub monitors: BTreeMap<String, Monitor>,
 }
@@ -49,6 +51,7 @@ impl Default for Settings {
             release_delay_ms: 300,
             hotkey: "Ctrl+Alt+D".into(),
             never_dim: Vec::new(),
+            keep_bright: Vec::new(),
             monitors: BTreeMap::new(),
         }
     }

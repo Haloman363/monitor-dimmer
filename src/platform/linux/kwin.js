@@ -32,6 +32,23 @@ function report() {
     call("Focus", String(w.resourceClass), w.output.name, isFullscreen(w));
 }
 
+// Tell Voidside where every visible window is, so some apps can keep their screen bright.
+let lastWindows = null;
+function windows() {
+    const list = workspace.windowList()
+        .filter(w => w.normalWindow && !w.minimized && w.output)
+        .map(w => w.resourceClass + "\t" + w.output.name).join("\n");
+    if (list !== lastWindows) {
+        lastWindows = list;
+        call("Windows", list);
+    }
+}
+const WINDOW_SIGNALS = ["outputChanged", "minimizedChanged"];
+function track(w) {
+    WINDOW_SIGNALS.forEach(s => w[s].connect(windows));
+    windows();
+}
+
 const SIGNALS = ["fullScreenChanged", "frameGeometryChanged", "outputChanged"];
 
 function watch(w) {
@@ -55,7 +72,10 @@ function pointer() {
 }
 
 workspace.windowActivated.connect(watch);
+workspace.windowAdded.connect(track);
+workspace.windowList().forEach(track);
 workspace.windowRemoved.connect(w => {
+    windows();
     if (w === current) {
         current = null;
         report();
