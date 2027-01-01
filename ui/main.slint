@@ -11,40 +11,6 @@ export struct MonitorRow {
     h: float,
 }
 
-export component Tray inherits SystemTrayIcon {
-    in property <bool> paused;
-    in property <string> last-app;
-    callback toggle-pause();
-    callback never-dim();
-    callback settings();
-    callback quit();
-
-    icon: paused ? @image-url("../assets/tray-paused.svg") : @image-url("../assets/icon.svg");
-    title: "Voidside";
-    tooltip: paused ? "Voidside (paused)" : "Voidside";
-    clicked => { root.settings(); }
-
-    Menu {
-        MenuItem {
-            title: root.paused ? "Resume dimming" : "Pause dimming";
-            activated => { root.toggle-pause(); }
-        }
-        if root.last-app != "": MenuItem {
-            title: "Never dim for " + root.last-app;
-            activated => { root.never-dim(); }
-        }
-        MenuSeparator { }
-        MenuItem {
-            title: "Settings…";
-            activated => { root.settings(); }
-        }
-        MenuItem {
-            title: "Quit";
-            activated => { root.quit(); }
-        }
-    }
-}
-
 global Theme {
     // Warm amber, like lamp light. Darker on light themes so it stays readable.
     out property <color> accent: Palette.color-scheme == ColorScheme.dark ? #e8a33d : #a86200;

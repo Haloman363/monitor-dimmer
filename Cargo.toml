@@ -1,6 +1,6 @@
 [package]
 name = "voidside"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Dims your other monitors while you play fullscreen"
 license = "MIT"
@@ -11,7 +11,14 @@ auto-launch = "0.6"
 ctrlc = { version = "3", features = ["termination"] }
 directories = "6"
 serde = { version = "1", features = ["derive"] }
-slint = "1.19"
+# No OpenGL: drawing the settings window on the CPU is instant and saves loading a GPU driver.
+slint = { version = "1.19", default-features = false, features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "renderer-software",
+    "std",
+] }
 toml = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -19,6 +26,7 @@ ashpd = { version = "0.14", default-features = false, features = ["async-io", "g
 # Only here to load fontconfig at run time, so building needs no -devel package.
 fontique = { version = "0.12", features = ["fontconfig-dlopen"] }
 futures-lite = "2"
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
 serde_json = "1"
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop"] }
 wayland-client = "0.31"
@@ -29,6 +37,7 @@ global-hotkey = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 global-hotkey = "0.11"
+slint = { version = "1.19", default-features = false, features = ["system-tray"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Devices_Display",
     "Win32_Foundation",
@@ -53,8 +62,13 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 [profile.release]
 strip = true
-lto = "thin"
+lto = "fat"
 codegen-units = 1
+opt-level = "s"
+
+# The one hot loop: painting the settings window.
+[profile.release.package.i-slint-renderer-software]
+opt-level = 3
 
 [package.metadata.generate-rpm]
 license = "MIT"

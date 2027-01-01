@@ -1,6 +1,10 @@
-//! Tray icon and settings window. The window exists only while it is open.
+//! Tray icon and settings window. The window exists only while it is open, and on Linux the
+//! toolkit is not even started until it is first opened.
 
-use std::{cell::RefCell, sync::mpsc::Sender};
+use std::{
+    cell::RefCell,
+    sync::mpsc::{Receiver, Sender, TryRecvError},
+};
 
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, SharedString, VecModel};
 use voidside::{
@@ -10,9 +14,15 @@ use voidside::{
 };
 
 slint::include_modules!();
+#[cfg(target_os = "linux")]
+use crate::tray::Tray;
+
+/// From the engine: a new status, or `None` to show the settings window.
+type Inbox = Receiver<Option<Status>>;
 
 struct Ui {
     events: Sender<Msg>,
+    inbox: Inbox,
     status: Status,
     tray: Option<Tray>,
     window: Option<SettingsWindow>,
@@ -31,21 +41,79 @@ fn send(msg: Msg) {
     with(|ui| ui.events.send(msg));
 }
 
-/// Create the tray icon. Call on the main thread before running the event loop.
-pub fn init(events: Sender<Msg>) -> Result<(), slint::PlatformError> {
+#[cfg(windows)]
+fn tray(_: &Sender<Msg>) -> Result<Option<Tray>, slint::PlatformError> {
     let tray = Tray::new()?;
     tray.on_toggle_pause(|| send(Msg::Request(Request::TogglePause)));
     tray.on_never_dim(|| send(Msg::NeverDimLast));
     tray.on_settings(show);
     tray.on_quit(|| send(Msg::Request(Request::Quit)));
     tray.show()?;
+    Ok(Some(tray))
+}
+
+#[cfg(target_os = "linux")]
+fn tray(events: &Sender<Msg>) -> Result<Option<Tray>, slint::PlatformError> {
+    // Dimming works without a tray icon, so go on.
+    Ok(Tray::start(events.clone())
+        .map_err(|e| eprintln!("voidside: no tray icon: {e}"))
+        .ok())
+}
+
+/// Create the tray icon. Call on the main thread, then call `run`.
+pub fn init(events: Sender<Msg>, inbox: Inbox) -> Result<(), slint::PlatformError> {
+    let tray = tray(&events)?;
     UI.set(Some(Ui {
         events,
+        inbox,
         status: Status::default(),
-        tray: Some(tray),
+        tray,
         window: None,
     }));
     Ok(())
+}
+
+/// Runs until the engine ends.
+pub fn run() -> Result<(), slint::PlatformError> {
+    // No toolkit yet: wait here until someone wants the window.
+    #[cfg(target_os = "linux")]
+    loop {
+        match UI.with(|ui| ui.borrow().as_ref().map(|ui| ui.inbox.recv())) {
+            Some(Ok(Some(status))) => update(status),
+            Some(Ok(None)) => match start_toolkit() {
+                Ok(()) => {
+                    show();
+                    break;
+                }
+                Err(e) => eprintln!("voidside: cannot open settings: {e}"),
+            },
+            _ => return Ok(()),
+        }
+    }
+    let _ = slint::invoke_from_event_loop(drain); // whatever came in before the loop could be woken
+    slint::run_event_loop_until_quit()
+}
+
+#[cfg(target_os = "linux")]
+fn start_toolkit() -> Result<(), slint::PlatformError> {
+    slint::BackendSelector::new().select()?;
+    // Before any window exists: the desktop finds our icon by it.
+    slint::set_xdg_app_id("dev.voidside.App")
+}
+
+/// Handle everything the engine has sent. Runs in the event loop.
+pub fn drain() {
+    while let Some(next) = with(|ui| ui.inbox.try_recv()) {
+        match next {
+            Ok(Some(status)) => update(status),
+            Ok(None) => show(),
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+        }
+    }
 }
 
 /// Remove the tray icon and window before the process ends.
@@ -53,26 +121,26 @@ pub fn shutdown() {
     drop(UI.take());
 }
 
-pub fn update(status: Status) {
-    let Some((tray, window)) = with(|ui| {
+fn update(status: Status) {
+    let window = with(|ui| {
+        #[cfg(target_os = "linux")]
+        if let Some(tray) = &ui.tray {
+            tray.update(status.paused, status.last_app.clone());
+        }
         ui.status = status.clone();
-        (
-            ui.tray.as_ref().map(Tray::clone_strong),
-            ui.window.as_ref().map(SettingsWindow::clone_strong),
-        )
-    }) else {
-        return;
-    };
-    if let Some(tray) = tray {
+        ui.window.as_ref().map(SettingsWindow::clone_strong)
+    });
+    #[cfg(windows)]
+    if let Some(Some(tray)) = with(|ui| ui.tray.as_ref().map(Tray::clone_strong)) {
         tray.set_paused(status.paused);
         tray.set_last_app(status.last_app.clone().unwrap_or_default().into());
     }
-    if let Some(window) = window {
+    if let Some(Some(window)) = window {
         fill(&window, &status);
     }
 }
 
-pub fn show() {
+fn show() {
     let Some((existing, status)) = with(|ui| {
         (
             ui.window.as_ref().map(SettingsWindow::clone_strong),

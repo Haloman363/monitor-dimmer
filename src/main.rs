@@ -1,6 +1,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod hotkey;
+#[cfg(target_os = "linux")]
+mod tray;
 mod ui;
 
 use std::sync::mpsc;
@@ -89,6 +91,7 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
 
+    #[cfg(windows)]
     if background {
         // At login the tray may not be up yet, and an icon registered too early is lost.
         platform::wait_for_tray(&instance);
@@ -99,26 +102,23 @@ fn run() -> Result<(), String> {
         eprintln!("voidside: cannot write the desktop entry: {e}");
     }
     ui::refresh_autostart();
-    ui::init(tx.clone()).map_err(|e| format!("cannot start the interface: {e}"))?;
-    // After the tray has started the toolkit, and before the settings window exists.
-    if let Err(e) = slint::set_xdg_app_id("dev.voidside.App") {
-        eprintln!("voidside: cannot set the app ID: {e}");
-    }
+    let (to_ui, from_engine) = mpsc::channel();
+    ui::init(tx.clone(), from_engine).map_err(|e| format!("cannot start the interface: {e}"))?;
+    #[cfg(target_os = "linux")]
+    platform::quit_with_display(tx.clone());
     let _hotkey = hotkey::register(&hotkey_preference, tx.clone());
     let worker = std::thread::spawn(move || {
         engine.run(rx, |status: Option<&Status>| {
-            let status = status.cloned();
-            let _ = slint::invoke_from_event_loop(move || match status {
-                Some(status) => ui::update(status),
-                None => ui::show(),
-            });
+            let _ = to_ui.send(status.cloned());
+            let _ = slint::invoke_from_event_loop(ui::drain); // fails if not running: harmless
         });
-        let _ = slint::quit_event_loop();
+        drop(to_ui); // tells the interface to end
+        let _ = slint::invoke_from_event_loop(ui::drain);
     });
     if first_run && !background {
         let _ = tx.send(Msg::Request(Request::ShowSettings));
     }
-    let result = slint::run_event_loop_until_quit().map_err(|e| e.to_string());
+    let result = ui::run().map_err(|e| e.to_string());
     // If the loop failed on its own, the engine still has to restore the monitors.
     let _ = tx.send(Msg::Request(Request::Quit));
     let _ = worker.join();
