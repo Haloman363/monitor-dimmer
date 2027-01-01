@@ -86,20 +86,29 @@ pub fn send_to_running(request: Request) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Give the desktop's tray up to 30 seconds to appear.
-pub fn wait_for_tray(instance: &Instance) {
-    let Ok(bus) = zbus::blocking::fdo::DBusProxy::new(&instance.0) else {
-        return;
-    };
-    let Ok(watcher) = zbus::names::BusName::try_from("org.kde.StatusNotifierWatcher") else {
-        return;
-    };
-    for _ in 0..60 {
-        if bus.name_has_owner(watcher.clone()).unwrap_or(true) {
-            return;
+/// Ask the app to quit when the display server goes away, as at logout. Left running, it would
+/// hold the instance name and block the start at the next login.
+pub fn quit_with_display(events: Events) {
+    std::thread::spawn(move || {
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").filter(|v| !v.is_empty());
+        if let Some(name) = wayland {
+            let runtime = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_default();
+            // An absolute name replaces the directory, as Wayland specifies.
+            let path = std::path::PathBuf::from(runtime).join(name);
+            let Ok(mut socket) = std::os::unix::net::UnixStream::connect(path) else {
+                return;
+            };
+            // Nothing is sent to a client that asks for nothing, so this returns at the end.
+            let _ = std::io::copy(&mut socket, &mut std::io::sink());
+        } else {
+            use x11rb::connection::Connection;
+            let Ok((display, _)) = x11rb::connect(None) else {
+                return;
+            };
+            while display.wait_for_event().is_ok() {}
         }
-        std::thread::sleep(std::time::Duration::from_millis(500));
-    }
+        let _ = events.send(Msg::Request(Request::Quit));
+    });
 }
 
 fn detect() -> &'static str {

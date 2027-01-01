@@ -10,7 +10,7 @@ mod linux;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::{claim_instance, send_to_running, start, wait_for_tray};
+pub use linux::{claim_instance, quit_with_display, send_to_running, start};
 #[cfg(windows)]
 pub use windows::{claim_instance, send_to_running, start, wait_for_tray};
 

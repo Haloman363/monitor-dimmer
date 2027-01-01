@@ -57,6 +57,8 @@ pub struct Engine {
     dimmer: Dimmer,
     backend: Option<Box<dyn Backend>>,
     backlight: Option<Backlight>,
+    /// Where to record original brightness. Taken once the monitors have been probed.
+    restore_path: Option<PathBuf>,
     status: Status,
     config_path: PathBuf,
     log: bool,
@@ -74,17 +76,32 @@ impl Engine {
             ..Default::default()
         };
         let backend = backend.map_err(|e| status.problem = Some(e)).ok();
-        let backlight = backend
-            .as_ref()
-            .and_then(|b| b.brightness())
-            .map(|b| Backlight::start(b, restore_path));
-        Self {
+        let crashed = restore_path.exists();
+        let mut engine = Self {
             dimmer: Dimmer::new(settings),
             backend,
-            backlight,
+            backlight: None,
+            restore_path: Some(restore_path),
             status,
             config_path,
             log: std::env::var_os("VOIDSIDE_LOG").is_some(),
+        };
+        engine.probe_backlight(crashed);
+        engine
+    }
+
+    /// Probing takes seconds on real monitors, so do it once, and only if a monitor uses
+    /// backlight mode or a crash left one dimmed.
+    fn probe_backlight(&mut self, crashed: bool) {
+        let wanted = |m: &config::Monitor| m.method == Method::Backlight;
+        if (crashed || self.dimmer.settings.monitors.values().any(wanted))
+            && let Some(path) = self.restore_path.take()
+        {
+            self.backlight = self
+                .backend
+                .as_ref()
+                .and_then(|b| b.brightness())
+                .map(|b| Backlight::start(b, path));
         }
     }
 
@@ -233,6 +250,7 @@ impl Engine {
         self.dimmer.resend();
         self.dimmer.settings = settings.clone();
         self.status.settings = settings;
+        self.probe_backlight(false);
     }
 
     fn apply(&mut self, change: &SetDim) {
